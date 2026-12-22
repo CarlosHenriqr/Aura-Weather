@@ -24,6 +24,12 @@ export const SearchIcon = () => (
   </Icon>
 );
 
+export const LocationIcon = () => (
+  <Icon>
+    <path d="M20 4 4 10.800l7.200 2L13.200 20z" />
+  </Icon>
+);
+
 export const PersonIcon = () => (
   <Icon>
     <circle cx="12" cy="8" r="4" />

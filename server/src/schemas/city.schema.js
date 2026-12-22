@@ -9,6 +9,17 @@ const cityName = z
 // ?city= das rotas de clima e alertas
 const cityQuerySchema = z.object({ city: cityName });
 
+// Texto antes de número: vazio viraria 0, que é uma coordenada válida
+const coordinate = (max) =>
+  z
+    .string("Coordenada é obrigatória.")
+    .trim()
+    .min(1, "Coordenada é obrigatória.")
+    .pipe(z.coerce.number("Coordenada inválida.").min(-max, "Coordenada inválida.").max(max, "Coordenada inválida."))
+    .transform((value) => Number(value.toFixed(2))); // cerca de 1 km: aproveita o cache
+
+const coordinatesSchema = z.object({ lat: coordinate(90), lon: coordinate(180) });
+
 const savedCitySchema = z.object({
   cityName,
   country: z
@@ -17,4 +28,4 @@ const savedCitySchema = z.object({
     .toUpperCase(),
 });
 
-module.exports = { cityQuerySchema, savedCitySchema };
+module.exports = { cityQuerySchema, coordinatesSchema, savedCitySchema };

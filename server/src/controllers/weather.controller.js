@@ -1,5 +1,5 @@
 const weatherService = require("../services/weather.service");
-const { cityQuerySchema } = require("../schemas/city.schema");
+const { cityQuerySchema, coordinatesSchema } = require("../schemas/city.schema");
 
 async function getCurrentWeather(req, res) {
   const { city } = cityQuerySchema.parse(req.query);
@@ -21,4 +21,8 @@ async function getDetails(req, res) {
   return res.json(await weatherService.getDetails(city));
 }
 
-module.exports = { getCurrentWeather, getForecast, getHourlyData, getDetails };
+async function getNearbyCity(req, res) {
+  return res.json(await weatherService.getNearbyCity(coordinatesSchema.parse(req.query)));
+}
+
+module.exports = { getNearbyCity, getCurrentWeather, getForecast, getHourlyData, getDetails };

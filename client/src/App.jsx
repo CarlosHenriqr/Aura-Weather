@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccountSheet } from "./components/AccountSheet";
 import { ConditionCards } from "./components/ConditionCards";
 import { CurrentCard } from "./components/CurrentCard";
@@ -7,37 +7,15 @@ import { SavedCityCards } from "./components/SavedCityCards";
 import { Scenery } from "./components/Scenery";
 import { Toolbar } from "./components/Toolbar";
 import { useAuth } from "./hooks/useAuth";
+import { useCity, useHomeCity } from "./hooks/useCity";
 import { useCityPhoto } from "./hooks/useCityPhoto";
 import { useCityTransition } from "./hooks/useCityTransition";
 import { useSavedCities } from "./hooks/useSavedCities";
 import { useWeather } from "./hooks/useWeather";
 import { cityDate, cityTime, includeCurrent } from "./lib/format";
+import { locateCity } from "./lib/location";
 import { prefersReducedMotion } from "./lib/motion";
 import { DEFAULT_SCENE, materialDim, sceneFor } from "./lib/scene";
-
-const DEFAULT_CITY = "São Paulo,BR";
-
-function cityFromUrl() {
-  return new URLSearchParams(window.location.search).get("city")?.trim() || DEFAULT_CITY;
-}
-
-// A cidade fica na URL: dá para recarregar, voltar e compartilhar
-function useCity() {
-  const [city, setCity] = useState(cityFromUrl);
-
-  useEffect(() => {
-    const sync = () => setCity(cityFromUrl());
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, []);
-
-  const select = useCallback((next) => {
-    window.history.pushState(null, "", `?city=${encodeURIComponent(next)}`);
-    setCity(next);
-  }, []);
-
-  return [city, select];
-}
 
 function useNow() {
   const [now, setNow] = useState(Date.now);
@@ -66,9 +44,22 @@ function WeatherError({ error, city, onRetry, onSearch }) {
 }
 
 export default function App() {
-  const [city, selectCity] = useCity();
+  const home = useHomeCity();
+  if (home) return <Dashboard home={home} />;
+  return (
+    <main className="app">
+      <section className="card notice" role="status">
+        <p>Buscando sua localização…</p>
+      </section>
+    </main>
+  );
+}
+
+function Dashboard({ home }) {
+  const [city, selectCity] = useCity(home);
   const [accountOpen, setAccountOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
   const now = useNow();
@@ -112,6 +103,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }
 
+  async function goToMyCity() {
+    setLocating(true);
+    setNotice(null);
+    try {
+      changeCity(await locateCity());
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setLocating(false);
+    }
+  }
+
   function toggleSaved() {
     if (!auth.user) {
       setAccountOpen(true);
@@ -132,6 +135,8 @@ export default function App() {
         <Toolbar
           user={auth.user}
           search={{ open: searchOpen, onOpenChange: setSearchOpen, onSelect: changeCity }}
+          locating={locating}
+          onLocate={goToMyCity}
           onAccount={() => setAccountOpen(true)}
         />
 

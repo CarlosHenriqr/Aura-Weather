@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { mockApi } from "./helpers";
+import { mockApi, mockLocation } from "./helpers";
 
 let events;
 
@@ -18,9 +18,15 @@ const cityHeading = (name) => screen.findByRole("heading", { level: 1, name });
 
 beforeEach(() => {
   vi.resetModules();
+  vi.stubEnv("VITE_GOOGLE_CLIENT_ID", ""); // ignora o client/.env de quem roda os testes
   events = userEvent.setup();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.doUnmock("../src/lib/google");
+});
 
 test("mostra o clima da cidade da URL", async () => {
   await open();
@@ -70,6 +76,41 @@ test("cidade inexistente explica o que fazer", async () => {
   expect(screen.getByLabelText("Nome da cidade")).toBeTruthy();
 });
 
+test("com permissão já dada, abre na cidade do usuário sem mexer na URL", async () => {
+  mockLocation("granted");
+  const api = await open("/");
+  await cityHeading("Olinda");
+  expect(window.location.search).toBe("");
+  expect(api.coordinates).toEqual(["-8.01", "-34.85"]); // nunca a posição exata
+});
+
+test("sem permissão, abre na cidade padrão e só pergunta no toque do botão", async () => {
+  const getCurrentPosition = mockLocation("prompt");
+  await open("/");
+  await cityHeading("São Paulo");
+  expect(getCurrentPosition).not.toHaveBeenCalled();
+
+  await events.click(await button("Usar minha localização"));
+  await cityHeading("Olinda");
+  expect(new URLSearchParams(window.location.search).get("city")).toBe("Olinda,BR");
+});
+
+test("a cidade da URL vale mais que a localização", async () => {
+  const getCurrentPosition = mockLocation("granted");
+  await open("/?city=Recife,BR");
+  await cityHeading("Recife");
+  expect(getCurrentPosition).not.toHaveBeenCalled();
+});
+
+test("localização bloqueada explica o que fazer e mantém a cidade", async () => {
+  mockLocation("denied");
+  await open();
+  await cityHeading("Recife");
+  await events.click(await button("Usar minha localização"));
+  await screen.findByText(/acesso à localização está bloqueado/);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Recife");
+});
+
 test("visitante que toca na estrela é levado a entrar", async () => {
   await open();
   await events.click(await button("Salvar cidade"));
@@ -102,6 +143,63 @@ test("login com senha errada mostra a mensagem da API", async () => {
   await events.type(dialog.getByLabelText("Senha"), "senha-errada");
   await events.click(dialog.getByRole("button", { name: "Entrar" }));
   await dialog.findByText("E-mail ou senha incorretos.");
+});
+
+test("sem Client ID configurado, o login do Google não aparece", async () => {
+  await open();
+  await events.click(await button("Entrar"));
+  expect(document.querySelector(".google-button")).toBeNull();
+});
+
+test("entra com o Google, e uma credencial recusada mostra o erro", async () => {
+  vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "client-de-teste");
+  const google = { initialize: vi.fn(), renderButton: vi.fn() };
+  vi.doMock("../src/lib/google", () => ({ loadGoogle: async () => google }));
+  await open();
+  await events.click(await button("Entrar"));
+  await waitFor(() => expect(google.renderButton).toHaveBeenCalled());
+  const { client_id, callback } = google.initialize.mock.lastCall[0];
+  expect(client_id).toBe("client-de-teste");
+
+  callback({ credential: "recusada" });
+  await screen.findByText("Não foi possível confirmar sua conta do Google.");
+  callback({ credential: "credencial-valida" });
+  await button("Conta de Ana");
+});
+
+test("mostra o carregamento enquanto o login é enviado e o encerra se falhar", async () => {
+  await open();
+  await cityHeading("Recife");
+  await events.click(await button("Entrar"));
+  const dialog = within(screen.getByRole("dialog"));
+  await events.type(dialog.getByLabelText("E-mail"), "ana@example.com");
+  await events.type(dialog.getByLabelText("Senha"), "senha-errada");
+
+  const respond = fetch.getMockImplementation();
+  let release;
+  fetch.mockImplementationOnce(async (...args) => {
+    await new Promise((resolve) => (release = resolve));
+    return respond(...args);
+  });
+  await events.click(dialog.getByRole("button", { name: "Entrar" }));
+  expect(dialog.getByRole("progressbar")).toBeTruthy();
+  expect(dialog.getByRole("button", { name: "Entrando…" }).disabled).toBe(true);
+
+  release();
+  await dialog.findByText("E-mail ou senha incorretos.");
+  expect(dialog.queryByRole("progressbar")).toBeNull();
+  expect(dialog.getByRole("button", { name: "Entrar" }).disabled).toBe(false);
+});
+
+test("se o script do Google não carrega, o login por senha continua disponível", async () => {
+  vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "client-de-teste");
+  vi.doMock("../src/lib/google", () => ({
+    loadGoogle: () => Promise.reject(new Error("Não foi possível carregar o login do Google.")),
+  }));
+  await open();
+  await events.click(await button("Entrar"));
+  await screen.findByText("Não foi possível carregar o login do Google.");
+  expect(screen.getByLabelText("Senha")).toBeTruthy();
 });
 
 test("usuário salva, vê na lista e remove a cidade", async () => {

@@ -8,5 +8,6 @@ router.get("/current", weatherController.getCurrentWeather);
 router.get("/forecast", weatherController.getForecast);
 router.get("/hourly", weatherController.getHourlyData);
 router.get("/details", weatherController.getDetails);
+router.get("/nearby-city", weatherController.getNearbyCity);
 
 module.exports = router;

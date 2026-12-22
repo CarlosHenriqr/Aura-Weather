@@ -13,7 +13,15 @@ const CURRENT = {
   FriaUmida: { temp: 10, humidity: 90 },
 };
 
+// Geocodificação reversa por latitude. As cidades simuladas ficam todas em 10, 20
+const NEARBY = { 10: "Recife", 11: "Inexistente", 12: "ChaveInvalida", 50: "Homonima" };
+
 function respond(url) {
+  if (url.pathname === "/geo/1.0/reverse") {
+    const name = NEARBY[Math.trunc(url.searchParams.get("lat"))];
+    return [200, name ? [{ name, country: "BR" }] : []];
+  }
+
   const [name, country = "GB"] = url.searchParams.get("q").split(",");
 
   if (name === "Inexistente") return [404, {}];

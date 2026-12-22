@@ -85,6 +85,7 @@ async function startSession(path, body) {
 export const auth = {
   login: (credentials) => startSession("/auth/login", credentials),
   register: (account) => startSession("/auth/register", account),
+  loginWithGoogle: (credential) => startSession("/auth/google", { credential }),
   me: async () => (await sendAuthenticated("/auth/me")).user,
   async logout() {
     await send("/auth/logout", { method: "POST" });
@@ -106,6 +107,10 @@ export async function getWeather(city, signal) {
     )
   );
   return { current, details, hourly, forecast, alerts: alerts.alerts };
+}
+
+export function getNearbyCity(latitude, longitude) {
+  return send(`/weather/nearby-city?lat=${latitude}&lon=${longitude}`);
 }
 
 export async function getCityPhoto(city, signal) {

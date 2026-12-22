@@ -36,4 +36,10 @@ const loginSchema = z.object({
   password: z.string("Senha é obrigatória.").min(1, "Senha é obrigatória."),
 });
 
-module.exports = { registerSchema, loginSchema };
+const googleSchema = z.object({
+  credential: z
+    .string("Credencial do Google é obrigatória.")
+    .min(1, "Credencial do Google é obrigatória."),
+});
+
+module.exports = { registerSchema, loginSchema, googleSchema, stripHtml };

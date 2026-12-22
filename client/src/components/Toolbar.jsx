@@ -1,14 +1,24 @@
 import { useLiquidGlass } from "../hooks/useLiquidGlass";
 import { CitySearch } from "./CitySearch";
-import { PersonIcon } from "./icons";
+import { LocationIcon, PersonIcon } from "./icons";
 
-export function Toolbar({ user, search, onAccount }) {
+export function Toolbar({ user, search, locating, onLocate, onAccount }) {
   const actionsRef = useLiquidGlass();
 
   return (
     <header className="toolbar">
       <CitySearch {...search} />
       <div className="glass toolbar-actions" ref={actionsRef}>
+        <button
+          type="button"
+          className={`toolbar-button${locating ? " is-locating" : ""}`}
+          aria-label="Usar minha localização"
+          aria-busy={locating}
+          disabled={locating}
+          onClick={onLocate}
+        >
+          <LocationIcon />
+        </button>
         <button
           type="button"
           className="toolbar-button"

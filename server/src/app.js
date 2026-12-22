@@ -43,7 +43,7 @@ const generalLimiter = rateLimit({
 });
 
 // Rotas
-app.use(["/api/auth/login", "/api/auth/register"], authLimiter);
+app.use(["/api/auth/login", "/api/auth/register", "/api/auth/google"], authLimiter);
 app.use("/api/auth", generalLimiter, authRoutes);
 app.use("/api/weather", generalLimiter, weatherRoutes);
 app.use("/api/cities", generalLimiter, citiesRoutes);

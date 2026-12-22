@@ -9,6 +9,7 @@ const { startOpenWeather } = require("./openWeather");
 
 const MIGRATIONS_DIR = path.join(__dirname, "../../prisma/migrations");
 const JWT_SECRET = "segredo-usado-apenas-nos-testes-1234";
+const GOOGLE_CLIENT_ID = "aura-teste.apps.googleusercontent.com";
 const FRONTEND_ORIGIN = "http://frontend.test";
 
 async function startDatabase() {
@@ -41,6 +42,7 @@ async function startApp(envOverrides = {}) {
     OPENWEATHER_BASE_URL: openWeather.url,
     UNSPLASH_ACCESS_KEY: "chave-de-teste",
     UNSPLASH_BASE_URL: `${openWeather.url}/unsplash`,
+    GOOGLE_CLIENT_ID,
     CORS_ORIGIN: FRONTEND_ORIGIN,
     TRUST_PROXY: "1",
     ...envOverrides,
@@ -97,4 +99,4 @@ function cookieOf(response) {
   return response.headers.get("set-cookie").split(";")[0];
 }
 
-module.exports = { startApp, cookieOf, JWT_SECRET, FRONTEND_ORIGIN };
+module.exports = { startApp, cookieOf, JWT_SECRET, GOOGLE_CLIENT_ID, FRONTEND_ORIGIN };

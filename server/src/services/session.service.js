@@ -21,10 +21,11 @@ function newExpiration() {
 }
 
 async function createSession(userId) {
-  await sessionRepository.removeExpiredByUser(userId);
-
   const id = randomUUID();
-  const { secret, tokenHash } = await generateSecret();
+  const [{ secret, tokenHash }] = await Promise.all([
+    generateSecret(),
+    sessionRepository.removeExpiredByUser(userId),
+  ]);
   await sessionRepository.create({ id, userId, tokenHash, expiresAt: newExpiration() });
   return `${id}.${secret}`;
 }

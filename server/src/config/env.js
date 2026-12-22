@@ -17,6 +17,8 @@ const envSchema = z.object({
   // Opcional: sem a chave, o app usa a paisagem desenhada no lugar das fotos
   UNSPLASH_ACCESS_KEY: z.string().optional(),
   UNSPLASH_BASE_URL: z.url("precisa ser uma URL").default("https://api.unsplash.com"),
+  // Opcional: sem ele, a rota de login com o Google responde 503
+  GOOGLE_CLIENT_ID: z.string().optional(),
   PORT: z.coerce.number().int().default(3333),
   // Origens do frontend autorizadas, separadas por vírgula
   CORS_ORIGIN: z

@@ -26,6 +26,10 @@ Abra o endereço que aparece no terminal. Em desenvolvimento, o Vite encaminha `
 
 Em produção, se a API estiver em outro endereço, defina `VITE_API_URL` no build (ex: `https://api.exemplo.com`) e inclua o endereço do frontend em `CORS_ORIGIN`, no backend.
 
+O botão de localização usa a permissão do navegador, que em produção só funciona com HTTPS. Quem já permitiu abre o app direto na própria cidade. As coordenadas são arredondadas para cerca de 1 km antes de sair do aparelho e não são gravadas no banco.
+
+Para mostrar o botão do Google, copie `client/.env.example` para `client/.env` e preencha `VITE_GOOGLE_CLIENT_ID` (veja [Login com o Google](#login-com-o-google-opcional)).
+
 ---
 
 ## 🚀 Tecnologias
@@ -38,6 +42,7 @@ Em produção, se a API estiver em outro endereço, defina `VITE_API_URL` no bui
 - **bcryptjs** — hash de senhas e de Refresh Tokens
 - **Helmet** — segurança de headers HTTP
 - **express-rate-limit** — proteção contra força bruta
+- **google-auth-library** — validação do login com o Google
 - **sanitize-html** — sanitização de inputs
 - **Axios** — integração com a API OpenWeatherMap
 - **node:test** + **ESLint** — testes e lint
@@ -77,6 +82,7 @@ server/
 │   │   └── city.schema.js
 │   ├── services/              # Regras de negócio
 │   │   ├── auth.service.js
+│   │   ├── google.service.js  # Valida a credencial do Google
 │   │   ├── session.service.js # Cria, troca e encerra sessões
 │   │   ├── weather.service.js
 │   │   ├── cities.service.js
@@ -129,6 +135,7 @@ JWT_SECRET=""   # openssl rand -hex 32
 OPENWEATHER_API_KEY="sua-chave-da-openweathermap"
 OPENWEATHER_BASE_URL="https://api.openweathermap.org/data/2.5"
 UNSPLASH_ACCESS_KEY=""
+GOOGLE_CLIENT_ID=""
 PORT=3333
 NODE_ENV="development"                # "production" no deploy: cookie só por HTTPS
 CORS_ORIGIN="http://localhost:5173"   # origens do frontend, separadas por vírgula
@@ -138,6 +145,12 @@ TRUST_PROXY=0                         # nº de proxies na frente da API em produ
 `DATABASE_URL`, `JWT_SECRET` e `OPENWEATHER_API_KEY` são obrigatórias. As outras têm os valores acima como padrão.
 
 `UNSPLASH_ACCESS_KEY` é opcional e vem de [unsplash.com/developers](https://unsplash.com/developers). Com ela, o fundo é uma foto real da cidade. Uma foto só é usada quando os dados dela confirmam o lugar; sem chave ou sem foto confirmada, aparece a paisagem desenhada. O plano inicial permite 50 chamadas por hora, e cada cidade nova gasta até 4. O resultado fica uma semana na memória do servidor.
+
+#### Login com o Google (opcional)
+
+1. No [Google Cloud Console](https://console.cloud.google.com), configure a tela de consentimento e crie um **OAuth Client ID** do tipo "Aplicativo da Web".
+2. Em **Origens JavaScript autorizadas**, inclua `http://localhost`, `http://localhost:5173` e o endereço de produção.
+3. Use o Client ID em `GOOGLE_CLIENT_ID` (`server/.env`) e em `VITE_GOOGLE_CLIENT_ID` (`client/.env`). O client secret não é usado.
 
 A API não sobe se faltar uma variável obrigatória ou se o `JWT_SECRET` tiver menos de 32 caracteres ou for o de exemplo.
 
@@ -188,6 +201,7 @@ Em produção, use `npm start`.
 |---|---|---|---|
 | POST | `/api/auth/register` | ❌ | Criar conta — body: `{ "name", "email", "password" }` (senha com 8+ caracteres) |
 | POST | `/api/auth/login` | ❌ | Login — body: `{ "email", "password" }` |
+| POST | `/api/auth/google` | ❌ | Entrar ou criar conta com o Google — body: `{ "credential" }` (ID token) |
 | POST | `/api/auth/refresh` | 🍪 | Gerar novo Access Token e trocar o Refresh Token |
 | POST | `/api/auth/logout` | 🍪 | Encerrar a sessão |
 | GET | `/api/auth/me` | ✅ | Dados do usuário logado |
@@ -200,6 +214,7 @@ Em produção, use `npm start`.
 | GET | `/api/weather/forecast?city=` | ❌ | Previsão 5 dias |
 | GET | `/api/weather/hourly?city=` | ❌ | Próximas 24h, em blocos de 3h |
 | GET | `/api/weather/details?city=` | ❌ | Detalhes (nascer do sol, pressão...) |
+| GET | `/api/weather/nearby-city?lat=&lon=` | ❌ | Cidade mais próxima das coordenadas: `{ "city", "country" }` |
 | GET | `/api/photos?city=` | ❌ | Foto da cidade com o crédito, ou `null` |
 
 ### ⭐ Cidades Favoritas
@@ -237,7 +252,8 @@ Todo erro volta como `{ "error": "mensagem" }`. Nos erros de validação (400), 
 | 409 | E-mail já cadastrado ou cidade já salva |
 | 422 | Limite de 20 cidades atingido |
 | 429 | Limite de requisições atingido |
-| 502 | Falha na OpenWeatherMap |
+| 502 | Falha na OpenWeatherMap ou no Google |
+| 503 | Login com o Google não configurado |
 
 ---
 
@@ -254,8 +270,9 @@ Todo erro volta como `{ "error": "mensagem" }`. Nos erros de validação (400), 
 - **JWT de curta duração** — Access Token expira em 15 minutos
 - **Refresh Token** — segredo aleatório em cookie `HttpOnly`, guardado no banco como hash bcrypt, trocado a cada uso e válido por 7 dias
 - **Detecção de reuso** — um Refresh Token já trocado, se usado de novo após 10 segundos, encerra a sessão
+- **Login com o Google** — a API confere assinatura, validade, emissor e destinatário do ID token. Se já existir uma conta com o mesmo e-mail, ela é vinculada, e a senha e as sessões antigas são anuladas, porque o cadastro não confirma o e-mail
 - **Helmet** — headers HTTP de segurança
-- **Rate Limit** — 100 requisições por minuto por IP nas rotas `/api` e máximo de 10 tentativas de login/registro a cada 15 minutos por IP
+- **Rate Limit** — 100 requisições por minuto por IP nas rotas `/api` e máximo de 10 tentativas de login (senha ou Google) e registro a cada 15 minutos por IP
 
 ---
 
@@ -289,7 +306,7 @@ Todo erro volta como `{ "error": "mensagem" }`. Nos erros de validação (400), 
 
 | Tabela | Conteúdo | Regras |
 |---|---|---|
-| `users` | Nome, e-mail e hash da senha | E-mail único |
+| `users` | Nome, e-mail, hash da senha e ID do Google | E-mail e ID do Google únicos; a senha é nula em contas do Google |
 | `sessions` | Hash do Refresh Token, validade e última troca | Uma por login ou cadastro |
 | `saved_cities` | Cidade e país | Cada usuário salva um nome de cidade só uma vez |
 

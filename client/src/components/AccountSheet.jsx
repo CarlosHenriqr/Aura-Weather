@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { GoogleButton } from "./GoogleButton";
 import { Sheet } from "./Sheet";
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
 function Field({ id, label, hint, error, ...input }) {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
@@ -25,26 +28,35 @@ function Field({ id, label, hint, error, ...input }) {
 function AccountForm({ auth, onDone }) {
   const [mode, setMode] = useState("login");
   const [error, setError] = useState(null);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(null); // "password", "google" ou null
   const registering = mode === "register";
+  const submitLabel =
+    sending === "password"
+      ? registering ? "Criando conta…" : "Entrando…"
+      : registering ? "Criar conta" : "Entrar";
   const fieldError = (name) => error?.details?.find((d) => d.field === name)?.message;
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    setSending(true);
+    enter("password", () => (registering ? auth.register(values) : auth.login(values)));
+  }
+
+  async function enter(method, authenticate) {
+    setSending(method);
     setError(null);
     try {
-      await (registering ? auth.register(values) : auth.login(values));
+      await authenticate();
       onDone();
     } catch (err) {
       setError(err);
-      setSending(false);
+      setSending(null);
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate className="account-form">
+    <form onSubmit={submit} noValidate className="account-form" aria-busy={Boolean(sending)}>
+      {sending && <div className="progress-bar" role="progressbar" aria-label="Entrando" />}
       {registering && (
         <Field id="name" label="Nome" autoComplete="name" error={fieldError("name")} autoFocus />
       )}
@@ -71,12 +83,13 @@ function AccountForm({ auth, onDone }) {
         </p>
       )}
 
-      <button type="submit" className="primary-button" disabled={sending}>
-        {registering ? "Criar conta" : "Entrar"}
+      <button type="submit" className="primary-button" disabled={Boolean(sending)}>
+        {submitLabel}
       </button>
       <button
         type="button"
         className="text-button"
+        disabled={Boolean(sending)}
         onClick={() => {
           setMode(registering ? "login" : "register");
           setError(null);
@@ -84,6 +97,20 @@ function AccountForm({ auth, onDone }) {
       >
         {registering ? "Já tenho conta" : "Criar uma conta"}
       </button>
+
+      {GOOGLE_CLIENT_ID && (
+        <>
+          <p className="form-divider" role="status">
+            {sending === "google" ? "Entrando com o Google…" : "ou"}
+          </p>
+          <div inert={Boolean(sending)} className="google-area">
+            <GoogleButton
+              clientId={GOOGLE_CLIENT_ID}
+              onCredential={(credential) => enter("google", () => auth.loginWithGoogle(credential))}
+            />
+          </div>
+        </>
+      )}
     </form>
   );
 }

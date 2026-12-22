@@ -23,6 +23,7 @@ export function useAuth() {
       user,
       ready,
       login: async (credentials) => setUser(await api.login(credentials)),
+      loginWithGoogle: async (credential) => setUser(await api.loginWithGoogle(credential)),
       register: async (account) => setUser(await api.register(account)),
       logout: async () => {
         await api.logout();

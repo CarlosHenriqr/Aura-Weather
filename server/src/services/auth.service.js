@@ -3,6 +3,8 @@ const jwt = require("jsonwebtoken");
 const env = require("../config/env");
 const userRepository = require("../repositories/user.repository");
 const sessionService = require("./session.service");
+const googleService = require("./google.service");
+const { stripHtml } = require("../schemas/auth.schema");
 const { createError } = require("../utils/errors");
 
 const BCRYPT_ROUNDS = 10;
@@ -43,12 +45,36 @@ async function login({ email, password }) {
   const user = await userRepository.findByEmail(email);
   const passwordMatch = await bcrypt.compare(password, user?.password ?? DUMMY_HASH);
 
-  if (!user || !passwordMatch) {
+  // Conta só do Google não tem senha: sem esta checagem, a senha do DUMMY_HASH entraria nela
+  if (!user?.password || !passwordMatch) {
     throw createError("E-mail ou senha incorretos.", 401);
   }
 
-  const { password: _, ...userWithoutPassword } = user;
-  return startSession(userWithoutPassword);
+  return startSession(await getMe(user.id));
+}
+
+async function findOrCreateGoogleUser({ googleId, email, name }) {
+  const known = await userRepository.findByGoogleId(googleId);
+  if (known) return known;
+
+  const sameEmail = await userRepository.findByEmail(email);
+  const linked = sameEmail && (await userRepository.linkGoogle(sameEmail.id, googleId));
+  if (linked) return linked;
+
+  const cleanName = stripHtml(name ?? "").trim().slice(0, 100) || email.split("@")[0];
+  try {
+    return await userRepository.create({ name: cleanName, email, googleId });
+  } catch (err) {
+    if (err.code !== "P2002") throw err;
+    // Outra requisição do mesmo login criou a conta primeiro
+    const created = await userRepository.findByGoogleId(googleId);
+    if (!created) throw createError("Este e-mail já está em uso por outra conta.", 409);
+    return created;
+  }
+}
+
+async function loginWithGoogle(credential) {
+  return startSession(await findOrCreateGoogleUser(await googleService.verifyCredential(credential)));
 }
 
 async function getMe(userId) {
@@ -66,4 +92,4 @@ async function logout(token) {
   await sessionService.endSession(token);
 }
 
-module.exports = { register, login, getMe, refresh, logout };
+module.exports = { register, login, loginWithGoogle, getMe, refresh, logout };

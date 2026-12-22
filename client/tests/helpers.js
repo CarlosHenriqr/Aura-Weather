@@ -28,6 +28,19 @@ export function weatherOf(city, country = "BR") {
 const json = (status, body) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
+// Localização do navegador. permission: "granted", "prompt" ou "denied"
+export function mockLocation(permission) {
+  const getCurrentPosition = vi.fn((resolve, reject) =>
+    permission === "denied"
+      ? reject({ code: 1 })
+      : resolve({ coords: { latitude: -8.012345, longitude: -34.854321 } })
+  );
+  vi.stubGlobal("navigator", Object.assign(Object.create(window.navigator), {}));
+  Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition } });
+  Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: permission }) } });
+  return getCurrentPosition;
+}
+
 // API simulada com as mesmas regras de sessão: cookie, access token e troca a cada uso
 export function mockApi({ loggedIn = false } = {}) {
   const state = { cookie: loggedIn, token: 0, saved: [], calls: [] };
@@ -48,6 +61,13 @@ export function mockApi({ loggedIn = false } = {}) {
         return json(400, { error: "Dados inválidos.", details: [{ field: "password", message }] });
       }
       if (data.password === "senha-errada") return json(401, { error: "E-mail ou senha incorretos." });
+      state.cookie = true;
+      return json(200, { user, accessToken: `t${++state.token}` });
+    }
+    if (path === "/auth/google") {
+      if (data.credential !== "credencial-valida") {
+        return json(401, { error: "Não foi possível confirmar sua conta do Google." });
+      }
       state.cookie = true;
       return json(200, { user, accessToken: `t${++state.token}` });
     }
@@ -75,6 +95,11 @@ export function mockApi({ loggedIn = false } = {}) {
       const author = { name: "Bia", link: "https://unsplash.com/@bia" };
       const photo = { id: "p1", url: "https://images.unsplash.com/p1?x=1", link: "https://unsplash.com/photos/p1", author };
       return json(200, { photo: searchParams.get("city").startsWith("Recife") ? photo : null });
+    }
+
+    if (path === "/weather/nearby-city") {
+      state.coordinates = [searchParams.get("lat"), searchParams.get("lon")];
+      return json(200, { city: "Olinda", country: "BR" });
     }
 
     const [name, country] = searchParams.get("city").split(",");

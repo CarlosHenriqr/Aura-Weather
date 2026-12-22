@@ -10,7 +10,8 @@ model User {
   id           String      @id @default(uuid())
   name         String
   email        String      @unique
-  password     String
+  password     String?     // nulo em contas que só entram com o Google
+  googleId     String?     @unique @map("google_id")
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @updatedAt @map("updated_at")
   savedCities  SavedCity[]

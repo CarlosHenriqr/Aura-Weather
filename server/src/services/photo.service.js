@@ -1,6 +1,7 @@
 const axios = require("axios");
 const env = require("../config/env");
 const weatherService = require("./weather.service");
+const { distanceKm } = require("../utils/geo");
 
 // A chave gratuita do Unsplash começa com 50 chamadas por hora, e cada cidade nova gasta
 // de 1 a 4. Por isso o resultado, mesmo "sem foto", fica guardado por bastante tempo
@@ -118,16 +119,6 @@ function isFromCity(photo, target) {
   // Sem localização: o texto precisa citar a cidade e o país
   const text = textOf(photo);
   return text.includes(target.city) && (Boolean(country) || text.includes(target.country));
-}
-
-function distanceKm(a, b) {
-  const rad = Math.PI / 180;
-  const dLat = (b.latitude - a.latitude) * rad;
-  const dLon = (b.longitude - a.longitude) * rad;
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
 }
 
 // As regras do Unsplash pedem a imagem no endereço original e crédito com link

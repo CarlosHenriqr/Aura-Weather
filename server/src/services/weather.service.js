@@ -1,6 +1,13 @@
 const axios = require("axios");
 const env = require("../config/env");
 const { createError } = require("../utils/errors");
+const { distanceKm } = require("../utils/geo");
+
+const WEATHER_URL = `${env.OPENWEATHER_BASE_URL}/weather`;
+const FORECAST_URL = `${env.OPENWEATHER_BASE_URL}/forecast`;
+// A geocodificação fica no mesmo servidor, fora do caminho /data/2.5
+const REVERSE_GEOCODING_URL = new URL("/geo/1.0/reverse", env.OPENWEATHER_BASE_URL).href;
+const MAX_NEARBY_KM = 100;
 
 // Parâmetros padrão
 const defaultParams = {
@@ -18,13 +25,13 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 500;
 const cache = new Map();
 
-function cachedFetch(endpoint, city) {
-  const key = `${endpoint}:${city.toLowerCase()}`;
+function cachedFetch(url, params) {
+  const key = `${url}:${JSON.stringify(params).toLowerCase()}`;
   const hit = cache.get(key);
   if (hit && hit.expiresAt > Date.now()) return hit.promise;
 
   // Guarda a promise, para que buscas simultâneas virem uma chamada só
-  const promise = fetchFromOpenWeather(endpoint, { q: city });
+  const promise = fetchFromOpenWeather(url, params);
   const entry = { promise, expiresAt: Date.now() + CACHE_TTL_MS };
   cache.delete(key);
   cache.set(key, entry);
@@ -41,9 +48,9 @@ function cachedFetch(endpoint, city) {
 // =========================
 // CORE REQUEST
 // =========================
-async function fetchFromOpenWeather(endpoint, params) {
+async function fetchFromOpenWeather(url, params) {
   try {
-    const response = await axios.get(`${env.OPENWEATHER_BASE_URL}/${endpoint}`, {
+    const response = await axios.get(url, {
       timeout: 5000,
       params: { ...defaultParams, ...params },
     });
@@ -76,7 +83,7 @@ async function fetchFromOpenWeather(endpoint, params) {
 // CURRENT WEATHER
 // =========================
 async function getCurrentWeather(city) {
-  const data = await cachedFetch("weather", city);
+  const data = await cachedFetch(WEATHER_URL, { q: city });
 
   return {
     city: data.name,
@@ -96,7 +103,7 @@ async function getCurrentWeather(city) {
 // FORECAST (5 DIAS)
 // =========================
 async function getForecast(city) {
-  const data = await cachedFetch("forecast", city);
+  const data = await cachedFetch(FORECAST_URL, { q: city });
 
   // Agrupa os blocos de 3h pelo dia local da cidade (dt vem em UTC)
   const days = new Map();
@@ -132,7 +139,7 @@ async function getForecast(city) {
 // HOURLY (24H)
 // =========================
 async function getHourlyData(city) {
-  const data = await cachedFetch("forecast", city);
+  const data = await cachedFetch(FORECAST_URL, { q: city });
 
   // 8 blocos de 3h = 24h
   return data.list.slice(0, 8).map((item) => ({
@@ -150,7 +157,7 @@ async function getHourlyData(city) {
 // DETAILS
 // =========================
 async function getDetails(city) {
-  const data = await cachedFetch("weather", city);
+  const data = await cachedFetch(WEATHER_URL, { q: city });
 
   return {
     city: data.name,
@@ -170,7 +177,7 @@ async function getDetails(city) {
 // PLACE
 // =========================
 async function getPlace(city) {
-  const data = await cachedFetch("weather", city);
+  const data = await cachedFetch(WEATHER_URL, { q: city });
 
   return {
     city: data.name,
@@ -179,7 +186,29 @@ async function getPlace(city) {
   };
 }
 
+// =========================
+// NEARBY CITY
+// =========================
+// O clima por coordenadas devolve o nome do bairro ("Consolação" em São Paulo), por isso
+// a cidade vem da geocodificação reversa
+async function getNearbyCity({ lat, lon }) {
+  const notFound = createError("Não encontramos uma cidade perto de você. Pesquise pelo nome.", 404);
+
+  const [match] = await cachedFetch(REVERSE_GEOCODING_URL, { lat, lon, limit: 1 });
+  if (!match) throw notFound;
+
+  // O app busca o clima pelo nome, que pode ser o de outra cidade do mesmo país
+  const place = await getPlace(`${match.name},${match.country}`).catch((err) => {
+    throw err.statusCode === 404 ? notFound : err;
+  });
+  const user = { latitude: lat, longitude: lon };
+  if (distanceKm(user, place.coordinates) > MAX_NEARBY_KM) throw notFound;
+
+  return { city: match.name, country: match.country };
+}
+
 module.exports = {
+  getNearbyCity,
   getPlace,
   getCurrentWeather,
   getForecast,
