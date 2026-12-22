@@ -9,7 +9,7 @@ import {
   weekday,
   windKmh,
 } from "../src/lib/format";
-import { isNight, sceneFor, sunHeight, weatherKind } from "../src/lib/scene";
+import { isNight, photoGrade, sceneFor, sunHeight, weatherKind } from "../src/lib/scene";
 
 describe("formatação", () => {
   test("vento da API (m/s) vira km/h", () => expect(windKmh(4.2)).toBe(15));
@@ -65,6 +65,14 @@ describe("paisagem", () => {
 
   test("sem nascer e pôr do sol, como no verão polar, usa um valor válido", () => {
     expect(sunHeight(Date.now(), undefined, undefined)).toBeGreaterThan(0);
+  });
+
+  test("a foto escurece à noite e perde cor com o céu fechado", () => {
+    const grade = (sun, gloom) => photoGrade({ sun, gloom, mist: 0.1 });
+    expect(grade(-0.8, 0).brightness).toBeLessThan(grade(0.9, 0).brightness);
+    expect(grade(0.9, 0.9).saturation).toBeLessThan(grade(0.9, 0).saturation);
+    expect(grade(0.9, 0)).toMatchObject({ night: 0, dusk: 0, mist: 0 });
+    expect(grade(-0.8, 0)).toMatchObject({ night: 1, dusk: 0 });
   });
 
   test("o ícone da OpenWeather define o clima e a noite", () => {

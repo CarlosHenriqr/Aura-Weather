@@ -8,7 +8,7 @@ Este repositório contém só o backend, na pasta `server/`.
 
 ## 🖥️ Frontend
 
-Aplicação em **React + Vite**, na pasta `client/`. Cartões sobre uma paisagem desenhada em WebGL, que muda com o clima e com a posição do sol na cidade. Segue as [diretrizes da Apple](https://developer.apple.com/design/human-interface-guidelines/materials): material padrão no conteúdo e Liquid Glass só nos controles flutuantes, com a biblioteca [Vaso](https://github.com/huozhi/vaso).
+Aplicação em **React + Vite**, na pasta `client/`. Cartões sobre uma foto real da cidade ou, quando não há, uma paisagem desenhada em WebGL. Nos dois casos, a luz acompanha o clima e a posição do sol. Segue as [diretrizes da Apple](https://developer.apple.com/design/human-interface-guidelines/materials): material padrão no conteúdo e Liquid Glass só nos controles flutuantes, com a biblioteca [Vaso](https://github.com/huozhi/vaso).
 
 ```bash
 cd client
@@ -128,6 +128,7 @@ DATABASE_URL="postgresql://postgres.REF:senha@host.pooler.supabase.com:5432/post
 JWT_SECRET=""   # openssl rand -hex 32
 OPENWEATHER_API_KEY="sua-chave-da-openweathermap"
 OPENWEATHER_BASE_URL="https://api.openweathermap.org/data/2.5"
+UNSPLASH_ACCESS_KEY=""
 PORT=3333
 NODE_ENV="development"                # "production" no deploy: cookie só por HTTPS
 CORS_ORIGIN="http://localhost:5173"   # origens do frontend, separadas por vírgula
@@ -135,6 +136,8 @@ TRUST_PROXY=0                         # nº de proxies na frente da API em produ
 ```
 
 `DATABASE_URL`, `JWT_SECRET` e `OPENWEATHER_API_KEY` são obrigatórias. As outras têm os valores acima como padrão.
+
+`UNSPLASH_ACCESS_KEY` é opcional e vem de [unsplash.com/developers](https://unsplash.com/developers). Com ela, o fundo é uma foto real da cidade. Uma foto só é usada quando os dados dela confirmam o lugar; sem chave ou sem foto confirmada, aparece a paisagem desenhada. O plano inicial permite 50 chamadas por hora, e cada cidade nova gasta até 4. O resultado fica uma semana na memória do servidor.
 
 A API não sobe se faltar uma variável obrigatória ou se o `JWT_SECRET` tiver menos de 32 caracteres ou for o de exemplo.
 
@@ -197,6 +200,7 @@ Em produção, use `npm start`.
 | GET | `/api/weather/forecast?city=` | ❌ | Previsão 5 dias |
 | GET | `/api/weather/hourly?city=` | ❌ | Próximas 24h, em blocos de 3h |
 | GET | `/api/weather/details?city=` | ❌ | Detalhes (nascer do sol, pressão...) |
+| GET | `/api/photos?city=` | ❌ | Foto da cidade com o crédito, ou `null` |
 
 ### ⭐ Cidades Favoritas
 

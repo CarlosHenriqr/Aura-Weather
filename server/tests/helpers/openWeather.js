@@ -1,4 +1,5 @@
 const http = require("node:http");
+const { respondUnsplash } = require("./unsplash");
 
 // Blocos de 3h a partir das 18h UTC, em uma cidade no fuso -3h
 const START = Date.UTC(2026, 11, 22, 18) / 1000;
@@ -23,6 +24,7 @@ function respond(url) {
       200,
       {
         name,
+        coord: { lat: 10, lon: 20 },
         sys: { country, sunrise: START, sunset: START },
         main: { temp: 20, feels_like: 20, humidity: 50, pressure: 1010, ...CURRENT[name] },
         weather: [CLEAR],
@@ -48,10 +50,12 @@ function respond(url) {
 }
 
 async function startOpenWeather() {
-  const state = { calls: 0 };
+  const state = { calls: 0, unsplashCalls: 0 };
   const server = http.createServer((req, res) => {
-    state.calls++;
-    const [status, body] = respond(new URL(req.url, "http://x"));
+    const isPhoto = req.url.startsWith("/unsplash");
+    state[isPhoto ? "unsplashCalls" : "calls"]++;
+    const url = new URL(req.url.replace("/unsplash", ""), "http://x");
+    const [status, body] = isPhoto ? respondUnsplash(url) : respond(url);
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body));
   });

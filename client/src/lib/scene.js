@@ -49,6 +49,20 @@ export function sceneFor(weather, now) {
   return { kind, sun: sunHeight(now, sunrise, sunset), ...ATMOSPHERE[kind] };
 }
 
+// A foto foi tirada em outro dia: a luz, a cor e a neblina acompanham o clima de agora
+export function photoGrade({ sun, gloom, mist }) {
+  const day = Math.min(1, Math.max(0, (sun + 0.15) / 0.45));
+  const dusk = Math.max(0, 1 - Math.abs(sun - 0.05) / 0.3) * (1 - gloom);
+  const round = (value) => Math.round(value * 100) / 100;
+  return {
+    brightness: round((0.6 + 0.26 * day) * (1 - 0.25 * gloom)),
+    saturation: round((0.55 + 0.45 * day) * (1 - 0.45 * gloom)),
+    night: round(1 - day),
+    dusk: round(dusk),
+    mist: round(Math.max(0, mist - 0.2)),
+  };
+}
+
 // Quanto o material dos cartões escurece a paisagem: mais em cena clara, para o texto branco continuar legível
 export function materialDim({ kind, sun }) {
   return sun < 0.2 || kind === "storm" ? 0.74 : 0.56;

@@ -71,6 +71,12 @@ export function mockApi({ loggedIn = false } = {}) {
       return json(204);
     }
 
+    if (path === "/photos") {
+      const author = { name: "Bia", link: "https://unsplash.com/@bia" };
+      const photo = { id: "p1", url: "https://images.unsplash.com/p1?x=1", link: "https://unsplash.com/photos/p1", author };
+      return json(200, { photo: searchParams.get("city").startsWith("Recife") ? photo : null });
+    }
+
     const [name, country] = searchParams.get("city").split(",");
     if (name === "Xyz") return json(404, { error: "Cidade não encontrada." });
     return json(200, weatherOf(name, country?.trim())[path]);

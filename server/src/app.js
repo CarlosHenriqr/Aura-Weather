@@ -9,6 +9,7 @@ const authRoutes = require("./routes/auth.routes");
 const weatherRoutes = require("./routes/weather.routes");
 const citiesRoutes = require("./routes/cities.routes");
 const alertsRoutes = require("./routes/alerts.routes");
+const photosRoutes = require("./routes/photos.routes");
 const { errorHandler } = require("./middlewares/errorHandler");
 
 const app = express();
@@ -47,6 +48,7 @@ app.use("/api/auth", generalLimiter, authRoutes);
 app.use("/api/weather", generalLimiter, weatherRoutes);
 app.use("/api/cities", generalLimiter, citiesRoutes);
 app.use("/api/alerts", generalLimiter, alertsRoutes);
+app.use("/api/photos", generalLimiter, photosRoutes);
 
 // Rota de health check — útil para saber se o servidor está no ar
 app.get("/health", (req, res) => {

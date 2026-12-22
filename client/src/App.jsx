@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccountSheet } from "./components/AccountSheet";
-import { CitiesSheet } from "./components/CitiesSheet";
 import { ConditionCards } from "./components/ConditionCards";
 import { CurrentCard } from "./components/CurrentCard";
 import { AlertsCard, DaysCard, HoursCard } from "./components/ForecastCards";
@@ -8,6 +7,7 @@ import { SavedCityCards } from "./components/SavedCityCards";
 import { Scenery } from "./components/Scenery";
 import { Toolbar } from "./components/Toolbar";
 import { useAuth } from "./hooks/useAuth";
+import { useCityPhoto } from "./hooks/useCityPhoto";
 import { useCityTransition } from "./hooks/useCityTransition";
 import { useSavedCities } from "./hooks/useSavedCities";
 import { useWeather } from "./hooks/useWeather";
@@ -67,12 +67,14 @@ function WeatherError({ error, city, onRetry, onSearch }) {
 
 export default function App() {
   const [city, selectCity] = useCity();
-  const [sheet, setSheet] = useState(null); // "cities" | "account"
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
   const now = useNow();
   const auth = useAuth();
   const weather = useWeather(city);
+  const photo = useCityPhoto(city);
   const saved = useSavedCities(auth.user, auth.expire);
 
   const { data, leaving, containerRef } = useCityTransition(weather.data);
@@ -104,9 +106,15 @@ export default function App() {
     }
   }
 
+  function changeCity(next) {
+    setNotice(null);
+    selectCity(next);
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
+
   function toggleSaved() {
     if (!auth.user) {
-      setSheet("account");
+      setAccountOpen(true);
       return;
     }
     runSaved(() =>
@@ -118,14 +126,13 @@ export default function App() {
 
   return (
     <>
-      <Scenery scene={scene} />
+      <Scenery scene={scene} photo={photo} />
 
       <div className="app" style={{ "--material-dim": materialDim(scene) }}>
         <Toolbar
           user={auth.user}
-          star={data && { saved: Boolean(savedCity), busy: saving || leaving, onToggle: toggleSaved }}
-          onSearch={() => setSheet("cities")}
-          onAccount={() => setSheet("account")}
+          search={{ open: searchOpen, onOpenChange: setSearchOpen, onSelect: changeCity }}
+          onAccount={() => setAccountOpen(true)}
         />
 
         <main aria-busy={weather.loading}>
@@ -140,7 +147,7 @@ export default function App() {
               error={weather.error}
               city={city}
               onRetry={weather.retry}
-              onSearch={() => setSheet("cities")}
+              onSearch={() => setSearchOpen(true)}
             />
           )}
 
@@ -158,6 +165,7 @@ export default function App() {
               <div className="cards-column">
                 <CurrentCard
                   weather={data}
+                  star={{ saved: Boolean(savedCity), busy: saving || leaving, onToggle: toggleSaved }}
                   today={days.find((day) => day.date === today)}
                   localTime={cityTime(new Date(now).toISOString(), data.details.timezone)}
                 />
@@ -171,31 +179,18 @@ export default function App() {
               <SavedCityCards
                 cities={saved.cities}
                 activeId={savedCity?.id}
-                onSelect={(next) => {
-                  selectCity(next);
-                  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-                }}
+                error={saved.error}
+                onSelect={changeCity}
+                onRemove={(id) => runSaved(() => saved.remove(id))}
               />
             </div>
           )}
         </main>
       </div>
 
-      {sheet === "cities" && (
-        <CitiesSheet
-          user={auth.user}
-          saved={saved}
-          onSelect={(next) => {
-            setNotice(null);
-            selectCity(next);
-            setSheet(null);
-          }}
-          onRemove={(id) => runSaved(() => saved.remove(id))}
-          onSignIn={() => setSheet("account")}
-          onClose={() => setSheet(null)}
-        />
+      {accountOpen && (
+        <AccountSheet auth={auth} photo={photo} onClose={() => setAccountOpen(false)} />
       )}
-      {sheet === "account" && <AccountSheet auth={auth} onClose={() => setSheet(null)} />}
     </>
   );
 }

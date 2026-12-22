@@ -1,5 +1,5 @@
 // Sobe a API completa para os testes: Postgres embutido (PGlite) com as migrations
-// reais e uma OpenWeather simulada. Nada aqui acessa o .env, o Supabase ou a internet
+// reais e OpenWeather e Unsplash simulados. Nada aqui acessa o .env, o Supabase ou a internet
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -39,6 +39,8 @@ async function startApp(envOverrides = {}) {
     JWT_SECRET,
     OPENWEATHER_API_KEY: "chave-de-teste",
     OPENWEATHER_BASE_URL: openWeather.url,
+    UNSPLASH_ACCESS_KEY: "chave-de-teste",
+    UNSPLASH_BASE_URL: `${openWeather.url}/unsplash`,
     CORS_ORIGIN: FRONTEND_ORIGIN,
     TRUST_PROXY: "1",
     ...envOverrides,

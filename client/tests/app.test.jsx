@@ -39,7 +39,28 @@ test("pesquisar troca a cidade e a URL", async () => {
   await events.type(screen.getByLabelText("Nome da cidade"), "Natal, BR{Enter}");
   await cityHeading("Natal");
   expect(new URLSearchParams(window.location.search).get("city")).toBe("Natal, BR");
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByLabelText("Nome da cidade")).toBeNull();
+});
+
+test("a lupa abre o campo com foco, e Esc fecha sem pesquisar", async () => {
+  await open();
+  await cityHeading("Recife");
+  expect(screen.queryByLabelText("Nome da cidade")).toBeNull();
+  await events.click(await button("Pesquisar cidade"));
+  expect(document.activeElement).toBe(screen.getByLabelText("Nome da cidade"));
+
+  await events.keyboard("Natal{Escape}");
+  expect(screen.queryByLabelText("Nome da cidade")).toBeNull();
+  expect(document.activeElement).toBe(await button("Pesquisar cidade"));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Recife");
+});
+
+test("a folha da conta credita a foto de fundo", async () => {
+  await open();
+  await cityHeading("Recife");
+  await events.click(await button("Entrar"));
+  expect(screen.getByRole("link", { name: "Bia" }).href).toBe("https://unsplash.com/@bia");
+  expect(screen.getByRole("link", { name: "Unsplash" })).toBeTruthy();
 });
 
 test("cidade inexistente explica o que fazer", async () => {
@@ -91,10 +112,9 @@ test("usuário salva, vê na lista e remove a cidade", async () => {
   expect(api.saved).toHaveLength(1);
   await screen.findByRole("heading", { name: "Suas cidades" });
 
-  await events.click(await button("Pesquisar cidade"));
   await events.click(await button("Remover Recife, Brasil"));
   await waitFor(() => expect(api.saved).toHaveLength(0));
-  await screen.findByText("Toque na estrela de uma cidade para salvá-la aqui.");
+  await waitFor(() => expect(screen.queryByText("Suas cidades")).toBeNull());
 });
 
 test("trocar pelas cidades salvas muda o clima, a URL e a cidade marcada", async () => {

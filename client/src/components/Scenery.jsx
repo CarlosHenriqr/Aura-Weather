@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { animate, prefersReducedMotion } from "../lib/motion";
+import { CityPhoto } from "./CityPhoto";
 import { FRAGMENT, VERTEX } from "../lib/sceneryShader";
 
 const UNIFORMS = ["sun", "clouds", "gloom", "mist", "snow"];
@@ -164,10 +165,11 @@ function Precipitation({ snow, active }) {
   );
 }
 
-export function Scenery({ scene }) {
+export function Scenery({ scene, photo }) {
   return (
     <div className="scenery" aria-hidden="true">
       <Landscape scene={scene} />
+      <CityPhoto photo={photo} scene={scene} />
       <Precipitation active={scene.kind === "rain" || scene.kind === "storm"} />
       <Precipitation snow active={scene.kind === "snow"} />
     </div>

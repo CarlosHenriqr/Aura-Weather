@@ -29,7 +29,6 @@ export function useSavedCities(user, onSessionExpired) {
   return {
     cities: current.cities,
     error: current.error,
-    status: current.userId ? "ready" : "loading",
     save: async (city) => {
       await api.save(city);
       await load();

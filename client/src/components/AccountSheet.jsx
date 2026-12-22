@@ -118,7 +118,23 @@ function Profile({ auth, onDone }) {
   );
 }
 
-export function AccountSheet({ auth, onClose }) {
+// Crédito exigido pelo Unsplash para usar as fotos
+function PhotoCredit({ photo }) {
+  return (
+    <p className="photo-credit">
+      Foto de fundo:{" "}
+      <a href={photo.author.link} target="_blank" rel="noreferrer">
+        {photo.author.name}
+      </a>
+      , no{" "}
+      <a href={photo.link} target="_blank" rel="noreferrer">
+        Unsplash
+      </a>
+    </p>
+  );
+}
+
+export function AccountSheet({ auth, photo, onClose }) {
   return (
     <Sheet title="Conta" onClose={onClose}>
       {auth.user ? (
@@ -126,6 +142,7 @@ export function AccountSheet({ auth, onClose }) {
       ) : (
         <AccountForm auth={auth} onDone={onClose} />
       )}
+      {photo && <PhotoCredit photo={photo} />}
     </Sheet>
   );
 }

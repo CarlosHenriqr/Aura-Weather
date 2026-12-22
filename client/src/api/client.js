@@ -107,3 +107,8 @@ export async function getWeather(city, signal) {
   );
   return { current, details, hourly, forecast, alerts: alerts.alerts };
 }
+
+export async function getCityPhoto(city, signal) {
+  const { photo } = await send(`/photos?city=${encodeURIComponent(city)}`, { signal });
+  return photo;
+}

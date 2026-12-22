@@ -14,6 +14,9 @@ const envSchema = z.object({
   JWT_SECRET: secret,
   OPENWEATHER_API_KEY: z.string("é obrigatório").min(1, "é obrigatório"),
   OPENWEATHER_BASE_URL: z.url("precisa ser uma URL").default("https://api.openweathermap.org/data/2.5"),
+  // Opcional: sem a chave, o app usa a paisagem desenhada no lugar das fotos
+  UNSPLASH_ACCESS_KEY: z.string().optional(),
+  UNSPLASH_BASE_URL: z.url("precisa ser uma URL").default("https://api.unsplash.com"),
   PORT: z.coerce.number().int().default(3333),
   // Origens do frontend autorizadas, separadas por vírgula
   CORS_ORIGIN: z

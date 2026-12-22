@@ -166,7 +166,21 @@ async function getDetails(city) {
   };
 }
 
+// =========================
+// PLACE
+// =========================
+async function getPlace(city) {
+  const data = await cachedFetch("weather", city);
+
+  return {
+    city: data.name,
+    country: data.sys.country,
+    coordinates: { latitude: data.coord.lat, longitude: data.coord.lon },
+  };
+}
+
 module.exports = {
+  getPlace,
   getCurrentWeather,
   getForecast,
   getHourlyData,

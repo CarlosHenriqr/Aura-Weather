@@ -80,6 +80,71 @@ ol {
   height: 100%;
 }
 
+/* Foto da cidade, quando existe, sobre a paisagem desenhada */
+
+.city-photo,
+.city-photo-images,
+.city-photo-light,
+.city-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.city-photo img {
+  object-fit: cover;
+  animation: photo-in 1.4s ease-in-out;
+  transition: opacity 1.2s ease-in-out;
+}
+
+.city-photo img.is-leaving-photo {
+  opacity: 0;
+}
+
+@keyframes photo-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.city-photo-images {
+  transition: filter 1.4s ease-in-out;
+}
+
+.city-photo-light {
+  transition: opacity 1.4s ease-in-out;
+}
+
+.city-photo-light.is-night {
+  background: linear-gradient(rgb(8 16 38 / 0.42), rgb(14 26 52 / 0.24));
+}
+
+.city-photo-light.is-dusk {
+  background: linear-gradient(rgb(74 74 122 / 0.3), rgb(226 142 104 / 0.34) 65%, rgb(60 52 74 / 0.3));
+}
+
+.city-photo-light.is-mist {
+  background: rgb(176 189 203 / 0.7);
+}
+
+/* Bases escuras: no topo para os controles, embaixo para o título das cidades salvas */
+.city-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 9rem;
+  background: linear-gradient(rgb(16 26 40 / 0.36) 45%, transparent);
+}
+
+.city-photo::after {
+  content: "";
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(transparent, rgb(16 26 40 / 0.68) 55%);
+}
+
 .precipitation {
   opacity: 0;
   transition: opacity 1.2s;
@@ -179,8 +244,39 @@ ol {
   font-weight: 500;
 }
 
-.toolbar-search {
-  padding: 0 1.25rem 0 0.875rem;
+/* A lupa cresce até virar campo, sem mudar de lugar */
+.search {
+  width: 3rem;
+  overflow: hidden;
+  transition: width 0.4s cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+.search.is-open {
+  width: min(100%, 22rem);
+}
+
+.search .toolbar-button {
+  flex: none;
+}
+
+.search input {
+  position: relative; /* acima da camada de vidro */
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  outline: none; /* o contorno de foco fica na cápsula inteira */
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search:has(input:focus-visible) {
+  outline: 2px solid rgb(255 255 255 / 0.8);
+  outline-offset: 2px;
 }
 
 main {
@@ -209,7 +305,6 @@ main {
 
 :is(
     .current header,
-    .current-now svg,
     .current-summary,
     .alerts,
     .hours,
@@ -265,14 +360,22 @@ main {
   transition: opacity 0.35s ease-out 0.4s;
 }
 
-/* Clima atual */
+/* Clima atual: uma janela nítida para a paisagem. Sem desfoque, o escurecimento fica
+   só atrás do texto e termina antes da borda direita */
 
 .current {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 5rem;
+  min-height: 25rem;
   color: var(--text-soft);
+  background:
+    linear-gradient(rgb(16 26 40 / 0.3), transparent 35% 55%, rgb(16 26 40 / 0.35)),
+    linear-gradient(90deg, rgb(16 26 40 / 0.54) 45%, rgb(16 26 40 / 0.08));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
 }
 
 .current h1 {
@@ -284,24 +387,33 @@ main {
   overflow-wrap: anywhere;
 }
 
-.current header p {
+.current header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
-.current-now {
+.current-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.25rem;
+  color: var(--text);
 }
 
-.current-now svg {
-  flex: 0 1 auto;
-  min-width: 0;
-  height: auto;
+/* Área de toque de 44px sem afastar as linhas do título */
+.current-title .icon-button {
+  margin: -0.3125rem 0;
+}
+
+.current header > svg {
+  flex: none;
+  margin: -0.75rem -0.5rem 0 0;
 }
 
 .current-temperature {
-  margin-left: -0.05em;
+  margin: 0 0 0.75rem -0.05em;
   font-size: 6rem;
   font-weight: 600;
   line-height: 1;
@@ -551,6 +663,16 @@ main {
   gap: var(--gap);
 }
 
+.city-cards li {
+  position: relative;
+}
+
+.city-card-remove {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+}
+
 .city-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -587,6 +709,7 @@ main {
 }
 
 .city-card-description {
+  padding-right: 2rem; /* espaço do botão de remover */
   grid-column: 1 / -1;
   font-size: 0.9375rem;
   color: var(--text-soft);
@@ -655,7 +778,7 @@ main {
 
 @media (hover: hover) {
   .icon-button:hover:not(:disabled),
-  .saved-city:hover:not(:disabled) {
+  .city-card-remove:hover {
     background: var(--fill);
   }
 
@@ -668,7 +791,7 @@ main {
     background: rgb(255 255 255 / 0.16);
   }
 
-  .city-card:hover {
+  .city-card:hover:not(:disabled) {
     background-color: rgb(84 104 130 / 0.5);
   }
 }
@@ -746,28 +869,9 @@ input[aria-invalid="true"] {
   font-weight: 500;
 }
 
-.search-form,
 .account-form {
   display: grid;
   gap: 1rem;
-}
-
-.search-form label {
-  margin-bottom: -0.6rem;
-}
-
-.search-field {
-  position: relative;
-}
-
-.search-field svg {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.85rem;
-}
-
-.search-field input {
-  padding-left: 2.9rem;
 }
 
 .field-hint,
@@ -776,63 +880,23 @@ input[aria-invalid="true"] {
   font-size: 0.9375rem;
 }
 
-.field-hint,
-.sheet-empty {
+.field-hint {
   color: var(--text-soft);
 }
 
-.sheet-empty {
-  display: grid;
-  justify-items: start;
-  gap: 1rem;
-}
-
-.saved-cities {
-  margin: 0 -0.75rem;
-}
-
-.saved-cities li {
-  display: flex;
-  align-items: center;
-}
-
-.saved-city {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-  min-height: 3.75rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 1rem;
-  text-align: left;
-}
-
-.saved-city > span:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.saved-city strong,
-.saved-city small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.saved-city strong {
-  font-weight: 600;
-}
-
-.saved-city small {
+.photo-credit {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
   font-size: 0.875rem;
   color: var(--text-soft);
 }
 
-.saved-city-temperature {
-  min-width: 2.75rem;
-  font-size: 1.375rem;
-  font-weight: 600;
-  text-align: right;
+.photo-credit a {
+  display: inline-block;
+  min-height: 1.75rem;
+  color: var(--text);
+  text-underline-offset: 0.2em;
 }
 
 .profile {
@@ -850,7 +914,25 @@ input[aria-invalid="true"] {
 
 /* Telas estreitas ou texto ampliado: em medem os dois casos */
 
+/* O nome da cidade tem prioridade sobre o ícone */
+@media (max-width: 26em) {
+  .current header > svg {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+}
+
 @media (max-width: 22em) {
+  .current h1 {
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+  }
+
+  .current header > svg {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
   .days li {
     grid-template-columns: minmax(0, 1fr) 2.25rem 2.5rem 2.5rem;
   }
@@ -862,19 +944,6 @@ input[aria-invalid="true"] {
   .tile-value {
     font-size: 1.375rem;
   }
-
-  /* Só o ícone à vista; o nome continua disponível para leitores de tela */
-  .toolbar-search {
-    padding: 0;
-  }
-
-  .toolbar-search span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 }
 
 @media (max-width: 18em) {
@@ -884,6 +953,17 @@ input[aria-invalid="true"] {
 
   .current-temperature {
     font-size: 4.5rem;
+  }
+}
+
+/* Celular: a pesquisa aberta ocupa a barra toda */
+@media (max-width: 30em) {
+  .search.is-open {
+    width: 100%;
+  }
+
+  .search.is-open + .toolbar-actions {
+    display: none;
   }
 }
 
@@ -940,6 +1020,7 @@ input[aria-invalid="true"] {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before {
+    animation: none !important;
     transition: none !important;
   }
 }
@@ -947,6 +1028,10 @@ input[aria-invalid="true"] {
 /* Preferências de acessibilidade: sem transparência */
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .current {
+    background: var(--glass-solid);
+  }
+
   :root {
     --glass: var(--glass-solid);
     --material: var(--glass-solid);
