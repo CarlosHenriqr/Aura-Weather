@@ -4,9 +4,17 @@ const weatherService = require("./weather.service");
 const { createError } = require("../middlewares/errorHandler");
 
 const citySchema = z.object({
-  cityName: z.string().min(1, "Nome da cidade é obrigatório."),
-  country: z.string().min(2, "País é obrigatório."),
+  cityName: z.string("Nome da cidade é obrigatório.").min(1, "Nome da cidade é obrigatório."),
+  country: z
+    .string("País é obrigatório.")
+    .regex(/^[A-Za-z]{2}$/, "Use a sigla do país com 2 letras (ex: BR).")
+    .toUpperCase(),
 });
+
+// Inclui o país na busca — sem ele, "London" do Canadá traz o clima da Inglaterra
+function toQuery({ cityName, country }) {
+  return `${cityName},${country}`;
+}
 
 async function getCities(userId) {
   return cityRepository.findAllByUser(userId);
@@ -16,7 +24,7 @@ async function addCity(userId, data) {
   const { cityName, country } = citySchema.parse(data);
 
   // Valida se a cidade existe na OpenWeatherMap antes de salvar
-  await weatherService.getCurrentWeather(cityName);
+  await weatherService.getCurrentWeather(toQuery({ cityName, country }));
 
   try {
     return await cityRepository.create({ cityName, country, userId });
@@ -43,10 +51,16 @@ async function getAllCitiesWeather(userId) {
 
   // Busca o clima de todas as cidades em paralelo
   const weatherPromises = cities.map((city) =>
-    weatherService.getCurrentWeather(city.cityName).then((weather) => ({
-      id: city.id,
-      ...weather,
-    }))
+    weatherService
+      .getCurrentWeather(toQuery(city))
+      .then((weather) => ({ id: city.id, ...weather }))
+      // Uma cidade com falha não derruba as outras
+      .catch((err) => ({
+        id: city.id,
+        city: city.cityName,
+        country: city.country,
+        error: err.message,
+      }))
   );
 
   return Promise.all(weatherPromises);

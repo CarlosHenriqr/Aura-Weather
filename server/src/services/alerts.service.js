@@ -41,9 +41,7 @@ async function getAlerts(city) {
   }
 
   // Alerta de chuva nos próximos dias
-  const rainyDay = forecast.find((day) =>
-    day.description.includes("chuva")
-  );
+  const rainyDay = forecast.find((day) => day.rain);
   if (rainyDay) {
     alerts.push({
       type: "rain",

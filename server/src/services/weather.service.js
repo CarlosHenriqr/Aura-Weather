@@ -1,7 +1,8 @@
 const axios = require("axios");
 const { createError } = require("../middlewares/errorHandler");
 
-const BASE_URL = process.env.OPENWEATHER_BASE_URL;
+const BASE_URL =
+  process.env.OPENWEATHER_BASE_URL || "https://api.openweathermap.org/data/2.5";
 const API_KEY = process.env.OPENWEATHER_API_KEY;
 
 // Parâmetros padrão
@@ -37,7 +38,8 @@ async function fetchFromOpenWeather(endpoint, params) {
     }
 
     if (err.response?.status === 401) {
-      throw createError("API Key inválida ou não autorizada.", 401);
+      // 502 e não 401: a falha é do servidor, o login do usuário continua válido
+      throw createError("Serviço de clima indisponível.", 502);
     }
 
     throw createError("Erro ao buscar dados do clima.", 502);
@@ -70,24 +72,34 @@ async function getCurrentWeather(city) {
 async function getForecast(city) {
   const data = await fetchFromOpenWeather("forecast", { q: city, cnt: 40 });
 
-  const dailyMap = {};
+  // Agrupa os blocos de 3h pelo dia local da cidade (dt vem em UTC)
+  const days = new Map();
 
   data.list.forEach((item) => {
-    const [date, hour] = item.dt_txt.split(" ");
+    const local = new Date((item.dt + data.city.timezone) * 1000);
+    const date = local.toISOString().slice(0, 10);
 
-    if (!dailyMap[date] && hour === "12:00:00") {
-      dailyMap[date] = {
-        date,
-        tempMax: Math.round(item.main.temp_max),
-        tempMin: Math.round(item.main.temp_min),
-        description: item.weather[0].description,
-        icon: item.weather[0].icon,
-        humidity: item.main.humidity,
-      };
-    }
+    if (!days.has(date)) days.set(date, []);
+    days.get(date).push({ ...item, localHour: local.getUTCHours() });
   });
 
-  return Object.values(dailyMap).slice(0, 5);
+  return [...days].slice(0, 5).map(([date, items]) => {
+    // O bloco mais próximo do meio-dia representa o dia
+    const midday = items.reduce((best, item) =>
+      Math.abs(item.localHour - 12) < Math.abs(best.localHour - 12) ? item : best
+    );
+
+    return {
+      date,
+      tempMax: Math.round(Math.max(...items.map((i) => i.main.temp_max))),
+      tempMin: Math.round(Math.min(...items.map((i) => i.main.temp_min))),
+      description: midday.weather[0].description,
+      icon: midday.weather[0].icon,
+      humidity: midday.main.humidity,
+      // Códigos 2xx, 3xx e 5xx: tempestade, garoa e chuva
+      rain: items.some((i) => i.weather[0].id < 600),
+    };
+  });
 }
 
 // =========================

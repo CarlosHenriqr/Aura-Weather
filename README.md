@@ -51,6 +51,7 @@ server/
 │   │   └── alerts.service.js
 │   └── app.js                 # Entry point
 ├── .env.example               # Modelo de variáveis de ambiente
+├── prisma.config.js           # Configuração do Prisma CLI
 └── package.json
 ```
 
@@ -60,8 +61,8 @@ server/
 
 ### Pré-requisitos
 
-- Node.js 18+
-- PostgreSQL (local ou na nuvem)
+- Node.js 20.19+
+- PostgreSQL (local ou na nuvem, como o Supabase)
 - Chave de API do [OpenWeatherMap](https://openweathermap.org/api)
 
 ### 1. Clone o repositório
@@ -86,20 +87,33 @@ cp .env.example .env
 Preencha o arquivo `.env`:
 
 ```env
-DATABASE_URL="postgresql://usuario:senha@host:5432/aura_weather_db"
+DATABASE_URL="postgresql://postgres.REF:senha@host.pooler.supabase.com:5432/postgres?uselibpqcompat=true&sslmode=require"
 JWT_SECRET="sua-chave-secreta-longa"
 JWT_REFRESH_SECRET="outra-chave-secreta-diferente"
 OPENWEATHER_API_KEY="sua-chave-da-openweathermap"
 PORT=3333
 ```
 
-### 4. Rode as migrations
+No Supabase, copie a URL em **Connect > Session pooler** (porta 5432) e acrescente `?uselibpqcompat=true&sslmode=require` para criptografar a conexão. Desative a **Data API** nas configurações do projeto: a aplicação só usa o Prisma, e as migrations não ativam RLS nas tabelas.
+
+### 4. Crie as tabelas e gere o Prisma Client
 
 ```bash
-npm run db:migrate
+npm run db:deploy
+npm run db:generate
 ```
 
-### 5. Inicie o servidor
+Para criar uma migration nova depois de alterar o `schema.prisma`, use `npm run db:migrate`.
+
+### 5. Rode os testes (opcional)
+
+Não precisam de banco nem de chave da API.
+
+```bash
+npm test
+```
+
+### 6. Inicie o servidor
 
 ```bash
 npm run dev
@@ -134,7 +148,7 @@ O servidor sobe em `http://localhost:3333`.
 | Método | Rota | Auth | Descrição |
 |---|---|---|---|
 | GET | `/api/cities` | ✅ | Listar cidades salvas |
-| POST | `/api/cities` | ✅ | Salvar cidade |
+| POST | `/api/cities` | ✅ | Salvar cidade — body: `{ "cityName": "London", "country": "GB" }` |
 | DELETE | `/api/cities/:id` | ✅ | Remover cidade |
 | GET | `/api/cities/weather-all` | ✅ | Clima de todas as cidades salvas |
 
@@ -155,7 +169,7 @@ O servidor sobe em `http://localhost:3333`.
 - **JWT de curta duração** — Access Token expira em 15 minutos
 - **Refresh Token** — renovação segura sem novo login (expira em 7 dias)
 - **Helmet** — headers HTTP de segurança
-- **Rate Limit** — máximo de 10 tentativas de login/registro a cada 15 minutos por IP
+- **Rate Limit** — 100 requisições por minuto por IP em toda a API e máximo de 10 tentativas de login/registro a cada 15 minutos por IP
 
 ---
 

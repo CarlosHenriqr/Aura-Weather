@@ -2,7 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 
 const authRoutes = require("./routes/auth.routes");
 const weatherRoutes = require("./routes/weather.routes");
@@ -18,8 +18,13 @@ app.use(helmet());
 // Middlewares globais
 app.use(cors());
 app.use(express.json());
+// No Express 5, req.body é undefined quando a requisição vem sem corpo
+app.use((req, res, next) => {
+  req.body ??= {};
+  next();
+});
 
-// Rate limit para rotas de autenticação — máximo 10 tentativas a cada 15 minutos por IP
+// Rate limit para login e registro — máximo 10 tentativas a cada 15 minutos por IP
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -34,7 +39,8 @@ const generalLimiter = rateLimit({
 });
 
 // Rotas
-app.use("/api/auth", authLimiter, authRoutes);
+app.use(["/api/auth/login", "/api/auth/register"], authLimiter);
+app.use("/api/auth", generalLimiter, authRoutes);
 app.use("/api/weather", generalLimiter, weatherRoutes);
 app.use("/api/cities", generalLimiter, citiesRoutes);
 app.use("/api/alerts", generalLimiter, alertsRoutes);
@@ -47,7 +53,12 @@ app.get("/health", (req, res) => {
 // Middleware de erro — deve ser o último sempre
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 3333;
-app.listen(PORT, () => {
-  console.log(`Servidor rodando em http://localhost:${PORT}`);
-});
+// Só abre a porta quando executado diretamente — os testes importam o app
+if (require.main === module) {
+  const PORT = process.env.PORT || 3333;
+  app.listen(PORT, () => {
+    console.log(`Servidor rodando em http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

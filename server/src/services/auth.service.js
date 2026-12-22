@@ -7,21 +7,26 @@ const sanitizeHtml = require("sanitize-html");
 
 // Sanitização básica
 function sanitize(value) {
-  return sanitizeHtml(value, { allowedTags: [], allowedAttributes: {} });
+  return sanitizeHtml(value, {
+    allowedTags: [],
+    allowedAttributes: {},
+    // A resposta é JSON, não HTML: "Tom & Jerry" não deve virar "Tom &amp; Jerry"
+    textFilter: (text) => text.replace(/&amp;/g, "&"),
+  });
 }
 
 // =========================
 // Schemas
 // =========================
 const registerSchema = z.object({
-  name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres."),
-  email: z.string().email("E-mail inválido."),
-  password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres."),
+  name: z.string("Nome é obrigatório.").min(2, "Nome deve ter pelo menos 2 caracteres."),
+  email: z.email("E-mail inválido."),
+  password: z.string("Senha é obrigatória.").min(6, "Senha deve ter pelo menos 6 caracteres."),
 });
 
 const loginSchema = z.object({
-  email: z.string().email("E-mail inválido."),
-  password: z.string().min(1, "Senha é obrigatória."),
+  email: z.email("E-mail inválido."),
+  password: z.string("Senha é obrigatória.").min(1, "Senha é obrigatória."),
 });
 
 // =========================
