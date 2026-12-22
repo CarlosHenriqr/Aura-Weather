@@ -136,7 +136,8 @@ async function getHourlyData(city) {
 
   // 8 blocos de 3h = 24h
   return data.list.slice(0, 8).map((item) => ({
-    time: item.dt_txt,
+    time: item.dt_txt, // UTC
+    localTime: new Date((item.dt + data.city.timezone) * 1000).toISOString().slice(11, 16),
     temperature: Math.round(item.main.temp),
     humidity: item.main.humidity,
     precipitation: item.pop ? Math.round(item.pop * 100) : 0,
@@ -161,6 +162,7 @@ async function getDetails(city) {
     windSpeed: data.wind.speed,
     windDeg: data.wind.deg,
     cloudiness: data.clouds.all,
+    timezone: data.timezone, // diferença para o UTC em segundos
   };
 }
 

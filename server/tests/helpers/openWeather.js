@@ -24,6 +24,7 @@ function respond(url) {
         wind: { speed: 1, deg: 2 },
         clouds: { all: 0 },
         visibility: 10000,
+        timezone: -3 * 3600,
       },
     ];
   }

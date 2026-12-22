@@ -39,6 +39,12 @@ test("dados por hora cobrem as próximas 24h", async () => {
   const { body } = await app.call("/api/weather/hourly?city=London");
   assert.equal(body.length, 8);
   assert.equal(body[0].time, "2026-12-22 18:00:00");
+  assert.equal(body[0].localTime, "15:00");
+});
+
+test("detalhes informam o fuso da cidade", async () => {
+  const { body } = await app.call("/api/weather/details?city=London");
+  assert.equal(body.timezone, -3 * 3600);
 });
 
 test("alerta de chuva considera qualquer horário do dia", async () => {
