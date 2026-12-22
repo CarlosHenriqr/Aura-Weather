@@ -35,7 +35,7 @@ test("mostra o clima da cidade da URL", async () => {
   expect(screen.getByText("18 km/h")).toBeTruthy();
   expect(screen.getByText("Vem do nordeste")).toBeTruthy();
   expect(screen.getByText("Chuva esperada para hoje.")).toBeTruthy();
-  expect(document.title).toBe("28° em Recife");
+  await waitFor(() => expect(document.title).toBe("28° em Recife"));
 });
 
 test("pesquisar troca a cidade e a URL", async () => {
