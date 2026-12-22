@@ -1,9 +1,10 @@
-require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 
+const env = require("./config/env");
 const authRoutes = require("./routes/auth.routes");
 const weatherRoutes = require("./routes/weather.routes");
 const citiesRoutes = require("./routes/cities.routes");
@@ -11,13 +12,15 @@ const alertsRoutes = require("./routes/alerts.routes");
 const { errorHandler } = require("./middlewares/errorHandler");
 
 const app = express();
+app.set("trust proxy", env.TRUST_PROXY);
 
 // Segurança — adiciona headers HTTP de proteção
 app.use(helmet());
 
 // Middlewares globais
-app.use(cors());
+app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
 app.use(express.json());
+app.use(cookieParser());
 // No Express 5, req.body é undefined quando a requisição vem sem corpo
 app.use((req, res, next) => {
   req.body ??= {};
@@ -50,15 +53,11 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", message: "Aura Weather API running!" });
 });
 
+app.use((req, res) => {
+  res.status(404).json({ error: "Rota não encontrada." });
+});
+
 // Middleware de erro — deve ser o último sempre
 app.use(errorHandler);
-
-// Só abre a porta quando executado diretamente — os testes importam o app
-if (require.main === module) {
-  const PORT = process.env.PORT || 3333;
-  app.listen(PORT, () => {
-    console.log(`Servidor rodando em http://localhost:${PORT}`);
-  });
-}
 
 module.exports = app;

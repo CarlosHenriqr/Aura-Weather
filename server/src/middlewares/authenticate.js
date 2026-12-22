@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const env = require("../config/env");
 
 function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
@@ -16,7 +17,7 @@ function authenticate(req, res, next) {
   const token = parts[1];
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
 
     req.user = {
       id: decoded.id,

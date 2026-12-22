@@ -7,8 +7,8 @@ async function findAllByUser(userId) {
   });
 }
 
-async function findById(id) {
-  return prisma.savedCity.findUnique({ where: { id } });
+async function countByUser(userId) {
+  return prisma.savedCity.count({ where: { userId } });
 }
 
 async function create({ cityName, country, userId }) {
@@ -17,8 +17,10 @@ async function create({ cityName, country, userId }) {
   });
 }
 
-async function remove(id) {
-  return prisma.savedCity.delete({ where: { id } });
+// Filtra pelo dono na própria consulta: ninguém apaga a cidade de outro usuário
+async function removeFromUser(id, userId) {
+  const { count } = await prisma.savedCity.deleteMany({ where: { id, userId } });
+  return count > 0;
 }
 
-module.exports = { findAllByUser, findById, create, remove };
+module.exports = { findAllByUser, countByUser, create, removeFromUser };

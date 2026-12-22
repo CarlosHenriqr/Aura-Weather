@@ -1,23 +1,49 @@
 const axios = require("axios");
-const { createError } = require("../middlewares/errorHandler");
-
-const BASE_URL =
-  process.env.OPENWEATHER_BASE_URL || "https://api.openweathermap.org/data/2.5";
-const API_KEY = process.env.OPENWEATHER_API_KEY;
+const env = require("../config/env");
+const { createError } = require("../utils/errors");
 
 // Parâmetros padrão
 const defaultParams = {
-  appid: API_KEY,
+  appid: env.OPENWEATHER_API_KEY,
   units: "metric",
   lang: "pt_br",
 };
+
+// =========================
+// CACHE
+// =========================
+// A OpenWeather atualiza os dados a cada 10 minutos. O cache evita gastar a cota
+// da chave com buscas repetidas. Fica na memória: some ao reiniciar o servidor
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 500;
+const cache = new Map();
+
+function cachedFetch(endpoint, city) {
+  const key = `${endpoint}:${city.toLowerCase()}`;
+  const hit = cache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return hit.promise;
+
+  // Guarda a promise, para que buscas simultâneas virem uma chamada só
+  const promise = fetchFromOpenWeather(endpoint, { q: city });
+  const entry = { promise, expiresAt: Date.now() + CACHE_TTL_MS };
+  cache.delete(key);
+  cache.set(key, entry);
+  promise.catch(() => {
+    if (cache.get(key) === entry) cache.delete(key);
+  });
+
+  // O Map mantém a ordem de inserção: o primeiro é o mais antigo
+  if (cache.size > CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value);
+
+  return promise;
+}
 
 // =========================
 // CORE REQUEST
 // =========================
 async function fetchFromOpenWeather(endpoint, params) {
   try {
-    const response = await axios.get(`${BASE_URL}/${endpoint}`, {
+    const response = await axios.get(`${env.OPENWEATHER_BASE_URL}/${endpoint}`, {
       timeout: 5000,
       params: { ...defaultParams, ...params },
     });
@@ -50,7 +76,7 @@ async function fetchFromOpenWeather(endpoint, params) {
 // CURRENT WEATHER
 // =========================
 async function getCurrentWeather(city) {
-  const data = await fetchFromOpenWeather("weather", { q: city });
+  const data = await cachedFetch("weather", city);
 
   return {
     city: data.name,
@@ -70,7 +96,7 @@ async function getCurrentWeather(city) {
 // FORECAST (5 DIAS)
 // =========================
 async function getForecast(city) {
-  const data = await fetchFromOpenWeather("forecast", { q: city, cnt: 40 });
+  const data = await cachedFetch("forecast", city);
 
   // Agrupa os blocos de 3h pelo dia local da cidade (dt vem em UTC)
   const days = new Map();
@@ -106,9 +132,10 @@ async function getForecast(city) {
 // HOURLY (24H)
 // =========================
 async function getHourlyData(city) {
-  const data = await fetchFromOpenWeather("forecast", { q: city, cnt: 8 });
+  const data = await cachedFetch("forecast", city);
 
-  return data.list.map((item) => ({
+  // 8 blocos de 3h = 24h
+  return data.list.slice(0, 8).map((item) => ({
     time: item.dt_txt,
     temperature: Math.round(item.main.temp),
     humidity: item.main.humidity,
@@ -122,7 +149,7 @@ async function getHourlyData(city) {
 // DETAILS
 // =========================
 async function getDetails(city) {
-  const data = await fetchFromOpenWeather("weather", { q: city });
+  const data = await cachedFetch("weather", city);
 
   return {
     city: data.name,

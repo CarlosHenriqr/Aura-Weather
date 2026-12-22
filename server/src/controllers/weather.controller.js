@@ -1,52 +1,24 @@
 const weatherService = require("../services/weather.service");
-const { createError } = require("../middlewares/errorHandler");
+const { cityQuerySchema } = require("../schemas/city.schema");
 
-async function getCurrentWeather(req, res, next) {
-  try {
-    const { city } = req.query;
-    if (!city) throw createError("Parâmetro 'city' é obrigatório.", 400);
-
-    const data = await weatherService.getCurrentWeather(city);
-    return res.json(data);
-  } catch (err) {
-    next(err);
-  }
+async function getCurrentWeather(req, res) {
+  const { city } = cityQuerySchema.parse(req.query);
+  return res.json(await weatherService.getCurrentWeather(city));
 }
 
-async function getForecast(req, res, next) {
-  try {
-    const { city } = req.query;
-    if (!city) throw createError("Parâmetro 'city' é obrigatório.", 400);
-
-    const data = await weatherService.getForecast(city);
-    return res.json(data);
-  } catch (err) {
-    next(err);
-  }
+async function getForecast(req, res) {
+  const { city } = cityQuerySchema.parse(req.query);
+  return res.json(await weatherService.getForecast(city));
 }
 
-async function getHourlyData(req, res, next) {
-  try {
-    const { city } = req.query;
-    if (!city) throw createError("Parâmetro 'city' é obrigatório.", 400);
-
-    const data = await weatherService.getHourlyData(city);
-    return res.json(data);
-  } catch (err) {
-    next(err);
-  }
+async function getHourlyData(req, res) {
+  const { city } = cityQuerySchema.parse(req.query);
+  return res.json(await weatherService.getHourlyData(city));
 }
 
-async function getDetails(req, res, next) {
-  try {
-    const { city } = req.query;
-    if (!city) throw createError("Parâmetro 'city' é obrigatório.", 400);
-
-    const data = await weatherService.getDetails(city);
-    return res.json(data);
-  } catch (err) {
-    next(err);
-  }
+async function getDetails(req, res) {
+  const { city } = cityQuerySchema.parse(req.query);
+  return res.json(await weatherService.getDetails(city));
 }
 
 module.exports = { getCurrentWeather, getForecast, getHourlyData, getDetails };

@@ -1,144 +1,69 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { z } = require("zod");
+const env = require("../config/env");
 const userRepository = require("../repositories/user.repository");
-const { createError } = require("../middlewares/errorHandler");
-const sanitizeHtml = require("sanitize-html");
+const sessionService = require("./session.service");
+const { createError } = require("../utils/errors");
 
-// Sanitização básica
-function sanitize(value) {
-  return sanitizeHtml(value, {
-    allowedTags: [],
-    allowedAttributes: {},
-    // A resposta é JSON, não HTML: "Tom & Jerry" não deve virar "Tom &amp; Jerry"
-    textFilter: (text) => text.replace(/&amp;/g, "&"),
-  });
-}
+const BCRYPT_ROUNDS = 10;
 
-// =========================
-// Schemas
-// =========================
-const registerSchema = z.object({
-  name: z.string("Nome é obrigatório.").min(2, "Nome deve ter pelo menos 2 caracteres."),
-  email: z.email("E-mail inválido."),
-  password: z.string("Senha é obrigatória.").min(6, "Senha deve ter pelo menos 6 caracteres."),
-});
+// Comparado quando o e-mail não existe, para o tempo de resposta não revelar
+// quais e-mails têm conta
+const DUMMY_HASH = bcrypt.hashSync("senha-inexistente", BCRYPT_ROUNDS);
 
-const loginSchema = z.object({
-  email: z.email("E-mail inválido."),
-  password: z.string("Senha é obrigatória.").min(1, "Senha é obrigatória."),
-});
-
-// =========================
-// TOKENS
-// =========================
 function generateAccessToken(userId) {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
-    expiresIn: "15m",
-  });
+  return jwt.sign({ id: userId }, env.JWT_SECRET, { expiresIn: "15m" });
 }
 
-function generateRefreshToken(userId) {
-  return jwt.sign({ id: userId }, process.env.JWT_REFRESH_SECRET, {
-    expiresIn: "7d",
-  });
-}
-
-// =========================
-// REGISTER
-// =========================
-async function register(data) {
-  const clean = {
-    name: sanitize(data.name),
-    email: sanitize(data.email),
-    password: data.password,
+async function startSession(user) {
+  return {
+    user,
+    accessToken: generateAccessToken(user.id),
+    refreshToken: await sessionService.createSession(user.id),
   };
+}
 
-  const { name, email, password } = registerSchema.parse(clean);
+async function register({ name, email, password }) {
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
-  const existingUser = await userRepository.findByEmail(email);
-  if (existingUser) {
-    throw createError("E-mail já cadastrado.", 409);
+  let user;
+  try {
+    user = await userRepository.create({ name, email, password: hashedPassword });
+  } catch (err) {
+    // Unique constraint: quem decide é o banco, então vale também para
+    // cadastros simultâneos
+    if (err.code === "P2002") throw createError("E-mail já cadastrado.", 409);
+    throw err;
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  const user = await userRepository.create({
-    name,
-    email,
-    password: hashedPassword,
-  });
-
-  const accessToken = generateAccessToken(user.id);
-  const refreshToken = generateRefreshToken(user.id);
-
-  const { password: _, ...userWithoutPassword } = user;
-
-  return { user: userWithoutPassword, accessToken, refreshToken };
+  return startSession(user);
 }
 
-// =========================
-// LOGIN
-// =========================
-async function login(data) {
-  const clean = {
-    email: sanitize(data.email),
-    password: data.password,
-  };
-
-  const { email, password } = loginSchema.parse(clean);
-
+async function login({ email, password }) {
   const user = await userRepository.findByEmail(email);
-  if (!user) {
-    throw createError("E-mail ou senha incorretos.", 401);
-  }
+  const passwordMatch = await bcrypt.compare(password, user?.password ?? DUMMY_HASH);
 
-  const passwordMatch = await bcrypt.compare(password, user.password);
-  if (!passwordMatch) {
+  if (!user || !passwordMatch) {
     throw createError("E-mail ou senha incorretos.", 401);
   }
 
   const { password: _, ...userWithoutPassword } = user;
-
-  const accessToken = generateAccessToken(user.id);
-  const refreshToken = generateRefreshToken(user.id);
-
-  return { user: userWithoutPassword, accessToken, refreshToken };
+  return startSession(userWithoutPassword);
 }
 
-// =========================
-// GET ME
-// =========================
 async function getMe(userId) {
   const user = await userRepository.findById(userId);
   if (!user) throw createError("Usuário não encontrado.", 404);
-
-  const { password: _, ...userWithoutPassword } = user;
-  return userWithoutPassword;
+  return user;
 }
 
-// =========================
-// REFRESH TOKEN
-// =========================
-async function refreshToken(token) {
-  if (!token) {
-    throw createError("Refresh token não fornecido.", 401);
-  }
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET);
-
-    const newAccessToken = generateAccessToken(decoded.id);
-
-    return { accessToken: newAccessToken };
-  } catch (err) {
-    throw createError("Refresh token inválido ou expirado.", 403);
-  }
+async function refresh(token) {
+  const { userId, refreshToken } = await sessionService.rotateSession(token);
+  return { accessToken: generateAccessToken(userId), refreshToken };
 }
 
-module.exports = {
-  register,
-  login,
-  getMe,
-  refreshToken,
-};
+async function logout(token) {
+  await sessionService.endSession(token);
+}
+
+module.exports = { register, login, getMe, refresh, logout };

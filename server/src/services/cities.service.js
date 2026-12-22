@@ -1,15 +1,9 @@
-const { z } = require("zod");
 const cityRepository = require("../repositories/city.repository");
 const weatherService = require("./weather.service");
-const { createError } = require("../middlewares/errorHandler");
+const { createError } = require("../utils/errors");
 
-const citySchema = z.object({
-  cityName: z.string("Nome da cidade é obrigatório.").min(1, "Nome da cidade é obrigatório."),
-  country: z
-    .string("País é obrigatório.")
-    .regex(/^[A-Za-z]{2}$/, "Use a sigla do país com 2 letras (ex: BR).")
-    .toUpperCase(),
-});
+// Cada cidade salva vira uma chamada à OpenWeather no weather-all
+const MAX_CITIES_PER_USER = 20;
 
 // Inclui o país na busca — sem ele, "London" do Canadá traz o clima da Inglaterra
 function toQuery({ cityName, country }) {
@@ -20,8 +14,10 @@ async function getCities(userId) {
   return cityRepository.findAllByUser(userId);
 }
 
-async function addCity(userId, data) {
-  const { cityName, country } = citySchema.parse(data);
+async function addCity(userId, { cityName, country }) {
+  if ((await cityRepository.countByUser(userId)) >= MAX_CITIES_PER_USER) {
+    throw createError(`Limite de ${MAX_CITIES_PER_USER} cidades salvas atingido.`, 422);
+  }
 
   // Valida se a cidade existe na OpenWeatherMap antes de salvar
   await weatherService.getCurrentWeather(toQuery({ cityName, country }));
@@ -38,12 +34,8 @@ async function addCity(userId, data) {
 }
 
 async function removeCity(userId, cityId) {
-  const city = await cityRepository.findById(cityId);
-
-  if (!city) throw createError("Cidade não encontrada.", 404);
-  if (city.userId !== userId) throw createError("Não autorizado.", 403);
-
-  return cityRepository.remove(cityId);
+  const removed = await cityRepository.removeFromUser(cityId, userId);
+  if (!removed) throw createError("Cidade não encontrada.", 404);
 }
 
 async function getAllCitiesWeather(userId) {
