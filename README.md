@@ -63,7 +63,7 @@ server/
 │   │   └── errors.js          # Erros com status HTTP
 │   ├── app.js                 # Rotas e middlewares do Express
 │   └── server.js              # Entry point
-├── test/                      # Testes da API
+├── tests/                     # Testes da API (Postgres embutido, sem Docker)
 ├── .env.example               # Modelo de variáveis de ambiente
 ├── eslint.config.js           # Regras do lint
 ├── prisma.config.js           # Configuração do Prisma CLI
@@ -129,10 +129,11 @@ Para criar uma migration nova depois de alterar o `schema.prisma`, use `npm run 
 
 ### 5. Rode os testes (opcional)
 
-Não precisam de banco nem de chave da API.
+Não precisam de banco nem de chave da API: usam um Postgres embutido (PGlite) e uma OpenWeather simulada.
 
 ```bash
 npm test
+npm run test:coverage
 npm run lint
 ```
 
