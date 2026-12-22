@@ -1,4 +1,4 @@
-import { capitalize } from "../lib/format";
+import { capitalize, countryName } from "../lib/format";
 import { RollingNumber } from "./RollingNumber";
 import { WeatherIcon } from "./WeatherIcon";
 
@@ -9,6 +9,7 @@ export function CurrentCard({ weather, today, localTime }) {
     <section className="card current" aria-labelledby="city-name">
       <header>
         <h1 id="city-name">{current.city}</h1>
+        <p>{countryName(current.country)}</p>
         <p>Hoje, {localTime}</p>
       </header>
       <div className="current-now">

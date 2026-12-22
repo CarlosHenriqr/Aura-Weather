@@ -92,7 +92,7 @@ test("usuário salva, vê na lista e remove a cidade", async () => {
   await screen.findByRole("heading", { name: "Suas cidades" });
 
   await events.click(await button("Pesquisar cidade"));
-  await events.click(await button("Remover Recife"));
+  await events.click(await button("Remover Recife, Brasil"));
   await waitFor(() => expect(api.saved).toHaveLength(0));
   await screen.findByText("Toque na estrela de uma cidade para salvá-la aqui.");
 });
@@ -106,6 +106,7 @@ test("trocar pelas cidades salvas muda o clima, a URL e a cidade marcada", async
   await events.click(await button("Remover das cidades salvas"));
   await waitFor(() => expect(screen.queryByRole("button", { name: /^Oslo/ })).toBeTruthy());
 
+  expect(screen.getByRole("button", { name: /^Oslo\s*Noruega/ })).toBeTruthy();
   await events.click(await button(/^Oslo/));
   await cityHeading("Oslo");
   expect(new URLSearchParams(window.location.search).get("city")).toBe("Oslo,NO");

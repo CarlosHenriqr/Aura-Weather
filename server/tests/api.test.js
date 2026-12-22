@@ -53,6 +53,13 @@ test("alerta de chuva considera qualquer horário do dia", async () => {
   assert.deepEqual(body.alerts.map((a) => a.type), ["rain"]);
 });
 
+test("alerta de abafamento só aparece com umidade alta e calor", async () => {
+  const types = async (city) =>
+    (await app.call(`/api/alerts?city=${city}`)).body.alerts.map((a) => a.type);
+  assert.deepEqual(await types("Abafada"), ["humidity"]);
+  assert.deepEqual(await types("FriaUmida"), []);
+});
+
 test("chave inválida da OpenWeather não parece sessão expirada", async () => {
   assert.equal((await app.call("/api/weather/current?city=ChaveInvalida")).status, 502);
   assert.equal((await app.call("/api/weather/current?city=Inexistente")).status, 404);
@@ -80,6 +87,13 @@ test("cidade salva respeita o país", async () => {
   assert.equal((await saveCity({ cityName: "London", country: "ca" })).status, 201);
   const { body } = await app.call("/api/cities/weather-all", { token });
   assert.equal(body.cities[0].country, "CA");
+});
+
+test("cidades de mesmo nome em países diferentes podem ser salvas juntas", async () => {
+  assert.equal((await saveCity(london)).status, 201);
+  assert.equal((await saveCity({ cityName: "London", country: "CA" })).status, 201);
+  const { body } = await app.call("/api/cities/weather-all", { token });
+  assert.deepEqual(body.cities.map((c) => c.country).sort(), ["CA", "GB"]);
 });
 
 test("cidade repetida, inexistente ou com país inválido não é salva", async () => {

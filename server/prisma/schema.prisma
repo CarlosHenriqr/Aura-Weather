@@ -40,6 +40,6 @@ model SavedCity {
   createdAt DateTime @default(now()) @map("created_at")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, cityName])
+  @@unique([userId, cityName, country])
   @@map("saved_cities")
 }

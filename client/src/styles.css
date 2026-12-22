@@ -564,6 +564,16 @@ main {
   box-shadow: inset 0 0 0 2px #fff;
 }
 
+.city-card-name,
+.city-card-country {
+  display: block;
+}
+
+.city-card-country {
+  font-size: 0.875rem;
+  color: var(--text-soft);
+}
+
 .city-card-name {
   font-weight: 600;
   overflow-wrap: anywhere;

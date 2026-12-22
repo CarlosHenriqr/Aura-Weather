@@ -5,8 +5,13 @@ const START = Date.UTC(2026, 11, 22, 18) / 1000;
 const CLEAR = { id: 800, description: "céu limpo", icon: "01d" };
 const DRIZZLE = { id: 300, description: "garoa", icon: "09d" };
 
-// Cidades com comportamento especial: "Inexistente" (404), "ChaveInvalida" (401)
-// e "Chuvosa" (garoa às 21h UTC)
+// Cidades com comportamento especial: "Inexistente" (404), "ChaveInvalida" (401),
+// "Chuvosa" (garoa às 21h UTC) e as de clima próprio abaixo
+const CURRENT = {
+  Abafada: { temp: 28, humidity: 90 },
+  FriaUmida: { temp: 10, humidity: 90 },
+};
+
 function respond(url) {
   const [name, country = "GB"] = url.searchParams.get("q").split(",");
 
@@ -19,7 +24,7 @@ function respond(url) {
       {
         name,
         sys: { country, sunrise: START, sunset: START },
-        main: { temp: 20, feels_like: 20, humidity: 50, pressure: 1010 },
+        main: { temp: 20, feels_like: 20, humidity: 50, pressure: 1010, ...CURRENT[name] },
         weather: [CLEAR],
         wind: { speed: 1, deg: 2 },
         clouds: { all: 0 },

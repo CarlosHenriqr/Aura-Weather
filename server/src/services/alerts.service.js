@@ -30,8 +30,8 @@ async function getAlerts(city) {
     });
   }
 
-  // Alerta de umidade alta
-  if (current.humidity >= 85) {
+  // Alerta de abafamento: umidade alta só incomoda assim quando também faz calor
+  if (current.humidity >= 85 && current.temperature >= 25) {
     alerts.push({
       type: "humidity",
       severity: "low",

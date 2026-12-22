@@ -6,6 +6,13 @@ export function capitalize(text) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const countries = new Intl.DisplayNames("pt-BR", { type: "region" });
+
+// "CA" → "Canadá"
+export function countryName(code) {
+  return code ? countries.of(code) : "";
+}
+
 // Hora local da cidade, não a do aparelho
 export function cityTime(isoDate, timezoneSeconds) {
   return new Date(Date.parse(isoDate) + timezoneSeconds * 1000).toISOString().slice(11, 16);

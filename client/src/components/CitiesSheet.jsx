@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { countryName } from "../lib/format";
 import { SearchIcon, TrashIcon } from "./icons";
 import { Sheet } from "./Sheet";
 import { WeatherIcon } from "./WeatherIcon";
@@ -14,7 +15,9 @@ function SavedCity({ city, onSelect, onRemove }) {
       >
         <span>
           <strong>{city.city}</strong>
-          <small>{city.error ? "Clima indisponível agora" : city.description}</small>
+          <small>
+            {countryName(city.country)}, {city.error ? "clima indisponível agora" : city.description}
+          </small>
         </span>
         {!city.error && (
           <>
@@ -26,7 +29,7 @@ function SavedCity({ city, onSelect, onRemove }) {
       <button
         type="button"
         className="icon-button"
-        aria-label={`Remover ${city.city}`}
+        aria-label={`Remover ${city.city}, ${countryName(city.country)}`}
         onClick={() => onRemove(city.id)}
       >
         <TrashIcon />
