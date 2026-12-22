@@ -1,0 +1,955 @@
+:root {
+  color-scheme: dark;
+  --text: #ffffff;
+  --text-soft: #f1f5f9;
+  --text-rain: #d6eaff;
+  --glass: rgb(36 50 68 / 0.6);
+  --material: rgb(44 58 77 / 0.5);
+  --glass-solid: #33455c;
+  --sheet: rgb(36 49 66 / 0.84);
+  --edge: rgb(255 255 255 / 0.34);
+  --line: rgb(255 255 255 / 0.16);
+  --fill: rgb(255 255 255 / 0.12);
+  --accent: #ffffff;
+  --accent-text: #22344a;
+  --gap: 0.75rem;
+  --card-padding: 1.25rem;
+  --radius-card: 1.75rem;
+
+  font-family: -apple-system, "Inter Variable", system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.4;
+  color: var(--text);
+  background: #3d5068;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Paisagem */
+
+.scenery {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#4a678a, #a9bccd 66%, #51677d 70%, #2e4256);
+}
+
+.scenery-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.precipitation {
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+
+.precipitation.is-active {
+  opacity: 1;
+}
+
+/* Registrada para poder ser animada junto com a paisagem */
+@property --material-dim {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.56;
+}
+
+/* Conteúdo: material padrão, espesso e sem brilho, para o texto vir primeiro.
+   O brightness mantém o texto acima de 4,5:1 até com o sol atrás */
+
+.card {
+  padding: var(--card-padding);
+  border-radius: var(--radius-card);
+  background: var(--material);
+  -webkit-backdrop-filter: blur(28px) saturate(1.3) brightness(var(--material-dim, 0.56));
+  backdrop-filter: blur(28px) saturate(1.3) brightness(var(--material-dim, 0.56));
+}
+
+.card h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--text-soft);
+}
+
+/* Controles: Liquid Glass, a única camada que flutua sobre os cartões */
+
+.glass {
+  display: flex;
+  border-radius: 1.5rem;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 4px 16px rgb(16 26 40 / 0.16);
+}
+
+/* A lente desenha a própria borda e o próprio desfoque */
+.glass.has-lens {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 4px 16px rgb(16 26 40 / 0.16);
+}
+
+/* Estrutura */
+
+.app {
+  transition: --material-dim 1.4s;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) 0 0.75rem;
+}
+
+/* Efeito de borda de rolagem: os cartões se dissolvem ao passar sob os controles */
+.toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 -1rem -0.75rem;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  mask: linear-gradient(#000 55%, transparent);
+  pointer-events: none;
+}
+
+.toolbar-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 3rem;
+  height: 3rem;
+  border-radius: 1.5rem;
+  font-weight: 500;
+}
+
+.toolbar-search {
+  padding: 0 1.25rem 0 0.875rem;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* Cartões: uma coluna quando falta largura, duas quando sobra */
+
+.cards,
+.cards-column,
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+
+.tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Troca de cidade: os textos saem juntos e voltam um cartão após o outro.
+   Os cartões, os títulos e os números que se movem ficam */
+
+:is(
+    .current header,
+    .current-now svg,
+    .current-summary,
+    .alerts,
+    .hours,
+    .days li > :not(.days-range),
+    .tile-value,
+    .tile-note,
+    .tile dl
+  ) {
+  --delay: var(--leave-delay, var(--enter-delay, 0s));
+  opacity: var(--text-opacity, 1);
+  transform: translateY(var(--text-shift, 0));
+  transition: opacity var(--text-duration, 0.45s) ease-out var(--delay),
+    transform var(--text-duration, 0.45s) cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay);
+}
+
+.cards-column:nth-child(2) {
+  --enter-delay: 0.08s;
+}
+
+.tiles {
+  --enter-delay: 0.16s;
+}
+
+/* Resposta demorada: os textos esmaecem. A opacidade não vai no contêiner porque
+   isso desligaria o desfoque dos cartões */
+.is-loading {
+  --text-opacity: 0.5;
+  --leave-delay: 0.3s;
+}
+
+.is-leaving {
+  --text-opacity: 0;
+  --text-shift: 0.375rem;
+  --text-duration: 0.2s;
+  --leave-delay: 0s;
+}
+
+.compass-arrow,
+.sun-path circle,
+.days-range span {
+  transition: 0.9s cubic-bezier(0.3, 0, 0.1, 1);
+  transition-property: transform, opacity, left, right;
+}
+
+/* Alertas podem não existir na cidade anterior */
+@starting-style {
+  .cards-column > .card {
+    opacity: 0;
+  }
+}
+
+.cards-column > .card {
+  transition: opacity 0.35s ease-out 0.4s;
+}
+
+/* Clima atual */
+
+.current {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--text-soft);
+}
+
+.current h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 2.125rem;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.current header p {
+  font-variant-numeric: tabular-nums;
+}
+
+.current-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.current-now svg {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: auto;
+}
+
+.current-temperature {
+  margin-left: -0.05em;
+  font-size: 6rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--text);
+}
+
+.current-description {
+  margin-bottom: 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Previsão */
+
+.alerts {
+  display: grid;
+  gap: 1rem;
+}
+
+.alerts li {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.alerts svg {
+  flex: none;
+}
+
+.alerts strong {
+  font-weight: 600;
+}
+
+.alerts p {
+  font-size: 0.9375rem;
+  color: var(--text-soft);
+}
+
+.hours {
+  position: relative; /* contém os textos .visually-hidden, que são absolutos */
+  display: flex;
+  margin: 0.75rem calc(var(--card-padding) * -1) 0;
+  padding: 0 calc(var(--card-padding) - 0.5rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hours:focus-visible {
+  outline-offset: -3px;
+  border-radius: 0.5rem;
+}
+
+.hours li {
+  flex: 1 0 3.75rem;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hours li > span:first-child {
+  font-size: 0.9375rem;
+  color: var(--text-soft);
+}
+
+.hours strong {
+  padding-left: 0.3em; /* compensa o ° para centralizar os números */
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.hours-rain {
+  min-height: 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-rain);
+}
+
+.days-card {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--card-padding) - 0.625rem);
+}
+
+.days {
+  flex: 1;
+  display: grid;
+  margin-top: 0.375rem;
+}
+
+.days li {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1.1fr) 2.25rem 2.25rem minmax(3rem, 2fr) 2.25rem;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.days li + li {
+  border-top: 1px solid var(--line);
+}
+
+.days-name {
+  font-weight: 500;
+}
+
+.days-min,
+.days-max {
+  text-align: right;
+}
+
+.days-min {
+  color: var(--text-soft);
+}
+
+.days-max {
+  font-weight: 600;
+}
+
+.days-range {
+  position: relative;
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.days-range span {
+  position: absolute;
+  inset-block: 0;
+  min-width: 0.25rem;
+  border-radius: inherit;
+  background: #dbe7f3;
+}
+
+/* Condições: um assunto por cartão */
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 11rem;
+}
+
+.tile-value {
+  margin-top: 0.25rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 2.125rem;
+  letter-spacing: -0.015em;
+}
+
+.tile-note {
+  margin-top: auto;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  color: var(--text-soft);
+}
+
+.tile svg {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.compass {
+  width: 4.5rem;
+  margin: 0.5rem 0;
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 1.5;
+}
+
+.compass-arrow {
+  transform-origin: 40px 40px;
+  stroke: #fff;
+  stroke-width: 3.5;
+}
+
+.sun-path {
+  width: 100%;
+  max-width: 11rem;
+  margin: auto;
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-width: 2;
+}
+
+.sun-horizon {
+  stroke-width: 1;
+}
+
+.sun-path circle {
+  transform-origin: 70px 70px;
+  fill: #ffd166;
+  stroke: none;
+}
+
+.sun-times {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.tile dt {
+  font-size: 0.875rem;
+  color: var(--text-soft);
+}
+
+.tile dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.air-facts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+
+.air-facts dd {
+  font-size: 0.9375rem;
+}
+
+.air-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.25rem;
+}
+
+/* Cidades salvas */
+
+.section-title {
+  margin: 1rem 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-shadow: 0 0 1rem rgb(16 26 40 / 0.6);
+}
+
+.city-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--gap);
+}
+
+.city-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+
+.city-card[aria-current] {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.city-card-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.city-card-temperature {
+  grid-column: 1 / -1;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 2.125rem;
+}
+
+.city-card-description {
+  grid-column: 1 / -1;
+  font-size: 0.9375rem;
+  color: var(--text-soft);
+}
+
+/* Avisos */
+
+.notice {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  width: min(100%, 26rem);
+  margin: auto;
+  padding: 2rem 1.75rem;
+  text-align: center;
+}
+
+.notice h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.toast {
+  align-self: center;
+  padding: 0.85rem 1.25rem;
+  border-radius: 1.5rem;
+}
+
+/* Botões e campos */
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+}
+
+.primary-button,
+.secondary-button {
+  min-height: 3rem;
+  padding: 0.6rem 1.5rem;
+  border-radius: 1.5rem;
+  font-weight: 600;
+}
+
+.primary-button {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.primary-button:disabled {
+  opacity: 0.7;
+}
+
+.secondary-button {
+  background: var(--fill);
+}
+
+.text-button {
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled),
+  .saved-city:hover:not(:disabled) {
+    background: var(--fill);
+  }
+
+  .primary-button:hover:not(:disabled) {
+    background: #e6eef6;
+  }
+
+  .secondary-button:hover,
+  .toolbar-button:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.16);
+  }
+
+  .city-card:hover {
+    background-color: rgb(84 104 130 / 0.5);
+  }
+}
+
+input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 1rem;
+  background: rgb(14 24 38 / 0.35);
+}
+
+input::placeholder {
+  color: #c3cfdc;
+  opacity: 1;
+}
+
+input[aria-invalid="true"] {
+  border-color: #ffc9c0;
+}
+
+.form-error {
+  color: #ffd3cb;
+  font-weight: 500;
+}
+
+/* Folhas */
+
+.sheet {
+  width: min(100%, 28rem);
+  max-width: none;
+  max-height: min(88dvh, 44rem);
+  margin: auto auto 0;
+  border: 0;
+  border-radius: 2rem 2rem 0 0;
+  color: var(--text);
+  background: var(--sheet);
+  -webkit-backdrop-filter: blur(32px) saturate(1.3);
+  backdrop-filter: blur(32px) saturate(1.3);
+  box-shadow: inset 0 1px 0 var(--edge);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet::backdrop {
+  background: rgb(16 26 40 / 0.35);
+}
+
+.sheet-body {
+  padding: 1.25rem 1.5rem max(1.75rem, env(safe-area-inset-bottom));
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -0.5rem 1rem 0;
+}
+
+.sheet h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+.sheet h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.sheet label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 500;
+}
+
+.search-form,
+.account-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.search-form label {
+  margin-bottom: -0.6rem;
+}
+
+.search-field {
+  position: relative;
+}
+
+.search-field svg {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.85rem;
+}
+
+.search-field input {
+  padding-left: 2.9rem;
+}
+
+.field-hint,
+.field .form-error {
+  margin-top: 0.4rem;
+  font-size: 0.9375rem;
+}
+
+.field-hint,
+.sheet-empty {
+  color: var(--text-soft);
+}
+
+.sheet-empty {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.saved-cities {
+  margin: 0 -0.75rem;
+}
+
+.saved-cities li {
+  display: flex;
+  align-items: center;
+}
+
+.saved-city {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 3.75rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 1rem;
+  text-align: left;
+}
+
+.saved-city > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-city strong,
+.saved-city small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.saved-city strong {
+  font-weight: 600;
+}
+
+.saved-city small {
+  font-size: 0.875rem;
+  color: var(--text-soft);
+}
+
+.saved-city-temperature {
+  min-width: 2.75rem;
+  font-size: 1.375rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.profile {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.profile strong {
+  font-size: 1.125rem;
+}
+
+.profile span {
+  color: var(--text-soft);
+}
+
+/* Telas estreitas ou texto ampliado: em medem os dois casos */
+
+@media (max-width: 22em) {
+  .days li {
+    grid-template-columns: minmax(0, 1fr) 2.25rem 2.5rem 2.5rem;
+  }
+
+  .days-range {
+    display: none;
+  }
+
+  .tile-value {
+    font-size: 1.375rem;
+  }
+
+  /* Só o ícone à vista; o nome continua disponível para leitores de tela */
+  .toolbar-search {
+    padding: 0;
+  }
+
+  .toolbar-search span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 18em) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .current-temperature {
+    font-size: 4.5rem;
+  }
+}
+
+/* Telas largas: o clima de agora à esquerda, a previsão à direita */
+
+@media (min-width: 56rem) {
+  :root {
+    --gap: 1rem;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cards > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+
+  .cards-column {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .cards-column:nth-child(2) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .current-temperature {
+    font-size: 8rem;
+  }
+
+  .sheet {
+    margin: auto;
+    border-radius: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: sheet-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(2.5rem);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    transition: none !important;
+  }
+}
+
+/* Preferências de acessibilidade: sem transparência */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass: var(--glass-solid);
+    --material: var(--glass-solid);
+    --sheet: var(--glass-solid);
+    --line: rgb(255 255 255 / 0.4);
+    --edge: rgb(255 255 255 / 0.8);
+  }
+
+  .card,
+  .glass,
+  .toolbar::before,
+  .sheet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

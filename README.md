@@ -6,6 +6,28 @@ Este repositório contém só o backend, na pasta `server/`.
 
 ---
 
+## 🖥️ Frontend
+
+Aplicação em **React + Vite**, na pasta `client/`. Cartões sobre uma paisagem desenhada em WebGL, que muda com o clima e com a posição do sol na cidade. Segue as [diretrizes da Apple](https://developer.apple.com/design/human-interface-guidelines/materials): material padrão no conteúdo e Liquid Glass só nos controles flutuantes, com a biblioteca [Vaso](https://github.com/huozhi/vaso).
+
+```bash
+cd client
+npm install
+npm run dev      # com o backend rodando em outro terminal
+```
+
+Abra o endereço que aparece no terminal. Em desenvolvimento, o Vite encaminha `/api` para a `PORT` definida em `server/.env`.
+
+| Comando | O que faz |
+|---|---|
+| `npm test` | Testes de interface, com a API simulada |
+| `npm run lint` | ESLint; proíbe `localStorage` e `sessionStorage` |
+| `npm run build` | Gera a versão de produção em `dist/` |
+
+Em produção, se a API estiver em outro endereço, defina `VITE_API_URL` no build (ex: `https://api.exemplo.com`) e inclua o endereço do frontend em `CORS_ORIGIN`, no backend.
+
+---
+
 ## 🚀 Tecnologias
 
 - **Node.js** + **Express 5** — servidor e rotas
